@@ -129,11 +129,11 @@ class MainActivity : AppCompatActivity() {
         scope.launch {
             try {
                 val apkFile = withContext(Dispatchers.IO) {
-                    val conn = (ghApi("releases/tags/v2").openConnection() as HttpURLConnection).apply {
+                    val conn = (ghApi("releases?per_page=1").openConnection() as HttpURLConnection).apply {
                         setRequestProperty("Authorization", "Bearer $ghToken")
                         setRequestProperty("Accept", "application/vnd.github+json")
                     }
-                    val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                    val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() }); val json = arr.getJSONObject(0)
                     val assets = json.getJSONArray("assets")
                     if (assets.length() == 0) throw Exception("Сборка еще не готова, подождите 2-3 минуты")
                     val assetUrl = assets.getJSONObject(0).getString("url")
@@ -166,7 +166,7 @@ class MainActivity : AppCompatActivity() {
             setRequestProperty("Accept", "application/vnd.github+json")
         }
         if (conn.responseCode !in 200..299) return "Ошибка чтения: HTTP ${conn.responseCode}"
-        val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() }); val json = arr.getJSONObject(0)
         val b64 = json.getString("content").replace("\n", "")
         return String(Base64.decode(b64, Base64.DEFAULT))
     }
