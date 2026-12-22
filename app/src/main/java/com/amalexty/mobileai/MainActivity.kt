@@ -186,7 +186,7 @@ class MainActivity : AppCompatActivity() {
             requestMethod = "PUT"
             setRequestProperty("Authorization", "Bearer $ghToken")
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); 
+            setRequestProperty("Content-Type", "application/json"); 
             doOutput = true
         }
         val body = JSONObject().put("message", commitMsg)
