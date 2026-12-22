@@ -168,7 +168,7 @@ class MainActivity : AppCompatActivity() {
         if (conn.responseCode !in 200..299) return "Ошибка чтения: HTTP ${conn.responseCode}"
         val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() }); val json = arr.getJSONObject(0)
         val b64 = json.getString("content").replace("\n", "")
-        return String(Base64.decode(b64, Base64.NO_WRAP))
+        return String(Base64.decode(b64.replace(Regex("\\s+"), ""), Base64.DEFAULT))
     }
 
     private fun updateSelfCode(path: String, newContent: String, commitMsg: String): String {
