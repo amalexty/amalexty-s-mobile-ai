@@ -129,7 +129,7 @@ class MainActivity : AppCompatActivity() {
         scope.launch {
             try {
                 val apkFile = withContext(Dispatchers.IO) {
-                    val conn = (ghApi("releases/tags/latest").openConnection() as HttpURLConnection).apply {
+                    val conn = (ghApi("releases/tags/v2").openConnection() as HttpURLConnection).apply {
                         setRequestProperty("Authorization", "Bearer $ghToken")
                         setRequestProperty("Accept", "application/vnd.github+json")
                     }
@@ -280,7 +280,7 @@ class MainActivity : AppCompatActivity() {
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
         val host = "generativelanguage" + ".googleapis.com"
-        val url = URL("https://$host/v1beta/models/gemini-2.5-flash:generateContent")
+        val url = URL("https://$host/v1beta/models/gemini-3.5-flash-lite:generateContent")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); ; doOutput = true
         }
