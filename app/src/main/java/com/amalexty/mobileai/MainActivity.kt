@@ -186,7 +186,7 @@ class MainActivity : AppCompatActivity() {
             requestMethod = "PUT"
             setRequestProperty("Authorization", "Bearer $ghToken")
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey)
             doOutput = true
         }
         val body = JSONObject().put("message", commitMsg)
@@ -280,9 +280,9 @@ class MainActivity : AppCompatActivity() {
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
         val host = "generativelanguage" + ".googleapis.com"
-        val url = URL("https://$host/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey")
+        val url = URL("https://$host/v1beta/models/gemini-2.5-flash:generateContent")
         val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); doOutput = true
+            requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
         }
         conn.outputStream.use { it.write(payload.toString().toByteArray()) }
         val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
