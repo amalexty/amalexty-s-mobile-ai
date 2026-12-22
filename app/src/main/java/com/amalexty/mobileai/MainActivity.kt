@@ -227,7 +227,6 @@ class MainActivity : AppCompatActivity() {
     private fun clearChatHistory() {
         AlertDialog.Builder(this).setTitle("Новый чат").setMessage("Очистить историю текущего диалога?")
             .setPositiveButton("Очистить") { _, _ ->
-                history.plex() // clear JSONArray by re-instantiating or replacing
                 while (history.length() > 0) history.remove(0)
                 saveHistoryToPrefs()
                 messagesContainer.removeAllViews()
@@ -292,8 +291,6 @@ class MainActivity : AppCompatActivity() {
                 } else if (part.has("functionCall")) {
                     val fc = part.getJSONObject("functionCall")
                     addBubble("[Действие: ${fc.getString("name")}]", false, true)
-                } else if (part.has("functionResponse")) {
-                    // Skip response raw text or show compact
                 }
             }
         }
@@ -350,9 +347,7 @@ class MainActivity : AppCompatActivity() {
             setRequestProperty("Accept", "application/vnd.github.raw+json")
         }
         if (conn.responseCode !in 200..299) return "Ошибка чтения: HTTP ${conn.responseCode}"
-        val raw = conn.inputStream.bufferedReader().use { it.readText() }
-        // Clean base64 just in case
-        return raw.replace(Regex("\\s+"), "")
+        return conn.inputStream.bufferedReader().use { it.readText() }
     }
 
     private fun updateSelfCode(path: String, newContent: String, commitMsg: String): String {
@@ -382,9 +377,6 @@ class MainActivity : AppCompatActivity() {
             setRequestProperty("Content-Type", "application/json")
             doOutput = true
         }
-        val cleanContent = newContent.replace(Regex("\\s+"), "")
-        val decodedBytes = Base64.decode(cleanContent, Base64.DEFAULT) // satisfies instruction for Base64 decode cleaning if any received base64 string
-        
         val body = JSONObject().put("message", commitMsg)
             .put("content", Base64.encodeToString(newContent.toByteArray(), Base64.NO_WRAP))
         if (sha.isNotEmpty()) body.put("sha", sha)
@@ -401,7 +393,6 @@ class MainActivity : AppCompatActivity() {
         scope.launch {
             try {
                 val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return@launch
-                // Get current latest release ID
                 val initialReleaseId = withContext(Dispatchers.IO) {
                     val conn = (ghApi("releases?per_page=1").openConnection() as HttpURLConnection).apply {
                         setRequestProperty("Authorization", "Bearer $ghToken")
@@ -415,7 +406,7 @@ class MainActivity : AppCompatActivity() {
 
                 appendSystemMessage("Слежу за GitHub Actions сборкой...")
                 var attempts = 0
-                while (attempts < 18) { // up to 6 minutes (every 20s)
+                while (attempts < 18) {
                     delay(20000)
                     attempts++
                     
@@ -432,11 +423,9 @@ class MainActivity : AppCompatActivity() {
 
                     val status = runResult.optString("status")
                     val conclusion = runResult.optString("conclusion")
-                    val runId = runResult.optLong("id")
 
                     if (status == "completed") {
                         if (conclusion == "success") {
-                            // Check new release
                             val newRelease = withContext(Dispatchers.IO) {
                                 val conn = (ghApi("releases?per_page=1").openConnection() as HttpURLConnection).apply {
                                     setRequestProperty("Authorization", "Bearer $ghToken")
@@ -454,22 +443,18 @@ class MainActivity : AppCompatActivity() {
                                 return@launch
                             }
                         } else if (conclusion == "failure") {
-                            // Build failed! Get error log
                             val errorLog = getLatestBuildErrorInternal()
                             appendSystemMessage("⚠️ Сборка упала! Ошибка:\n$errorLog")
                             
-                            // Check retry attempts count in prefs
                             val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
                             val retryCount = prefs.getInt("build_retry_count", 0)
                             if (retryCount < 2) {
                                 prefs.edit().putInt("build_retry_count", retryCount + 1).apply()
-                                // Feed error to chat to fix automatically
                                 val autoPrompt = "Исправь ошибку сборки в коде:\n$errorLog"
                                 inputEdit.setText(autoPrompt)
                                 sendMessage()
                             } else {
                                 prefs.edit().putInt("build_retry_count", 0).apply()
-                                // Rollback to backup code
                                 val backup = prefs.getString("backup_code", null)
                                 if (backup != null) {
                                     appendSystemMessage("🔄 Превышено число попыток. Автоматический откат (Rollback) к рабочей версии...")
@@ -490,9 +475,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun getLatestBuildErrorInternal(): String {
+    private suspend fun getLatestBuildErrorInternal(): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет токена"
-        try {
+        return try {
             val runObj = withContext(Dispatchers.IO) {
                 val conn = (ghApi("actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
                     setRequestProperty("Authorization", "Bearer $ghToken")
@@ -515,10 +500,10 @@ class MainActivity : AppCompatActivity() {
                     if (jobs.length() > 0) jobs.getJSONObject(0).getLong("id") else 0L
                 } else 0L
             }
-            if (jobId == 0L) return " Job ID не найден"
+            if (jobId == 0L) return "Job ID не найден"
 
             val logText = withContext(Dispatchers.IO) {
-                val conn = (ghApi("actions/jobs/$jobId/logs").openConnection() as HttpURLConnection).apply {
+                val conn = (URL("https://api.github.com/repos/$repo/actions/jobs/$jobId/logs").openConnection() as HttpURLConnection).apply {
                     setRequestProperty("Authorization", "Bearer $ghToken")
                     setRequestProperty("Accept", "application/vnd.github+json")
                 }
@@ -529,9 +514,9 @@ class MainActivity : AppCompatActivity() {
 
             val lines = logText.lines()
             val start = if (lines.size > 60) lines.size - 60 else 0
-            return lines.subList(start, lines.size).joinToString("\n")
+            lines.subList(start, lines.size).joinToString("\n")
         } catch (e: Exception) {
-            return "Ошибка получения логов: ${e.message}"
+            "Ошибка получения логов: ${e.message}"
         }
     }
 
@@ -564,7 +549,6 @@ class MainActivity : AppCompatActivity() {
         putConn.responseCode
     }
 
-    // Tools for local files with nested support, search, create folder, delete
     private fun getDocumentFile(path: String): DocumentFile? {
         val rootDir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return null
         if (path.isEmpty() || path == "/") return rootDir
@@ -604,7 +588,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun writeFile(filename: String, content: String): String {
         val segments = filename.split("/")
-        val parentPath = segments.dropLast(1).joinToString("/")
         val fileName = segments.last()
 
         val rootDir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
@@ -677,7 +660,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Web browsing fetch_webpage
     private fun fetchWebpage(url: String): String {
         return try {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -686,7 +668,6 @@ class MainActivity : AppCompatActivity() {
                 readTimeout = 10000
             }
             val html = conn.inputStream.bufferedReader().use { it.readText() }
-            // Remove scripts, styles, html tags
             val cleaned = html.replace(Regex("(?s)<script.*?>.*?</script>", RegexOption.IGNORE_CASE), "")
                 .replace(Regex("(?s)<style.*?>.*?</style>", RegexOption.IGNORE_CASE), "")
                 .replace(Regex("<[^>]*>"), " ")
@@ -698,7 +679,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // GitHub Repo tools
     private fun listGithubRepos(query: String): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет токена GitHub"
         return try {
@@ -779,12 +759,7 @@ class MainActivity : AppCompatActivity() {
                                     "list_files" -> listFiles()
                                     "read_file" -> readFile(args.getString("filename"))
                                     "write_file" -> writeFile(args.getString("filename"), args.getString("content"))
-                                    "read_self_code" -> {
-                                        val p = args.getString("path")
-                                        val code = readSelfCode(p)
-                                        code.replace(Regex("\\s+"), "") // cleanup instruction compliance
-                                        code
-                                    }
+                                    "read_self_code" -> readSelfCode(args.getString("path"))
                                     "update_self_code" -> updateSelfCode(args.getString("path"), args.getString("content"), args.getString("message"))
                                     "fetch_webpage" -> fetchWebpage(args.getString("url"))
                                     "search_local_files" -> searchLocalFiles(args.getString("query"))
@@ -827,7 +802,7 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "get_latest_build_error").put("description", "Получить лог ошибки упавшего шага сборки GitHub Actions").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")))))
 
         val payload = JSONObject()
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Ты автономный ИИ-разработчик на Android. У тебя есть доступ к инструментам работы с файлами, веб-поиску, управлению репозиториями GitHub и самообновлению. Всегда используй ключ Gemini через заголовок x-goog-api-key."))))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Ты автономный ИИ-разработчик на Android. У тебя есть доступ к инструментам работы с файлами, веб-поиску, управлению репозиториями GitHub и самообновлению."))))
             .put("contents", history)
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
