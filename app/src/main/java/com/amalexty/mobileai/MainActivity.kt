@@ -90,8 +90,8 @@ class MainActivity : AppCompatActivity() {
     private fun showKeysDialog() {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 16, 32, 16) }
-        val edGemini = EditText(this).apply { setText(prefs.getString("api_key", "")); hint = "Gemini API Key (AIzaSy...)" }
-        val edGit = EditText(this).apply { setText(prefs.getString("gh_token", "")); hint = "GitHub Token (ghp_...)" }
+        val edGemini = EditText(this).apply { setText(prefs.getString("api_key", "ВСТАВЬ_СЮДА_КЛЮЧ_AQ")); hint = "Gemini API Key (AIzaSy...)" }
+        val edGit = EditText(this).apply { setText(prefs.getString("gh_token", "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")); hint = "GitHub Token (ghp_...)" }
         box.addView(edGemini); box.addView(edGit)
         AlertDialog.Builder(this).setTitle("Ключи доступа").setView(box)
             .setPositiveButton("Сохранить") { _, _ ->

@@ -9,22 +9,8 @@ android {
         applicationId = "com.amalexty.mobileai"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "3.0"
-    }
-    signingConfigs {
-        create("fixed") {
-            storeFile = file("fixed.p12")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-            storeType = "PKCS12"
-        }
-    }
-    buildTypes {
-        getByName("debug") {
-            signingConfig = signingConfigs.getByName("fixed")
-        }
+        versionCode = 4
+        versionName = "4.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
