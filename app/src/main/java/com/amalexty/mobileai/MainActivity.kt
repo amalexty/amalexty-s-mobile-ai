@@ -1541,7 +1541,7 @@ class MainActivity : AppCompatActivity() {
                             count
                         }
                     }
-                    addTraffic(downloadedBytes)
+                    addGhTraffic(downloadedBytes)
                     file
                 }
                 sendNotification("Обновление", "Новая версия успешно скачана!")
@@ -1721,7 +1721,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (conn.responseCode !in 200..299) return "Ошибка чтения: HTTP ${conn.responseCode}"
         val bytes = conn.inputStream.readBytes()
-        addTraffic(bytes.size.toLong())
+        addGhTraffic(bytes.size.toLong())
         return String(bytes)
     }
 
@@ -1753,7 +1753,9 @@ class MainActivity : AppCompatActivity() {
         val body = JSONObject().put("message", commitMsg)
             .put("content", Base64.encodeToString(newContent.toByteArray(), Base64.NO_WRAP))
         if (sha.isNotEmpty()) body.put("sha", sha)
-        putConn.outputStream.use { it.write(body.toString().toByteArray()) }
+        val bodyBytes = body.toString().toByteArray()
+        addGhTraffic(bodyBytes.size.toLong())
+        putConn.outputStream.use { it.write(bodyBytes) }
         if (putConn.responseCode !in 200..299) return "Ошибка отправки: HTTP ${putConn.responseCode}"
         
         watchBuildAndInstall()
