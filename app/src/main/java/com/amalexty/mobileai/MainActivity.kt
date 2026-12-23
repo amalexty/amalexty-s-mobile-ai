@@ -1353,6 +1353,7 @@ class MainActivity : AppCompatActivity() {
                                     "run_ffmpeg" -> runFfmpeg(args.getString("cmd"), args.getString("input_file"), args.getString("output_file"))
                                     "build_external_apk" -> buildExternalApk(args.getString("repo_name"), args.getString("files_json"))
                                     "run_parallel_agents" -> runParallelAgents(args.getString("tasks_json"))
+                                    "send_notification" -> sendNotification(args.getString("title"), args.getString("message"))
                                     else -> "Неизвестный инструмент: $fn"
                                 }
                             }
