@@ -60,6 +60,8 @@ class MainActivity : AppCompatActivity() {
     private var currentJob: Job? = null
     private var watchJob: Job? = null
 
+    private var lastDownloadedApk: File? = null
+
     private var keyIndex = 0
 
     private val requestPermissionLauncher = registerForActivityResult(
@@ -89,11 +91,15 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         prefs.getString("folder", null)?.let { folderUri = Uri.parse(it) }
+        prefs.getString("last_apk_path", null)?.let {
+            val f = File(it)
+            if (f.exists()) lastDownloadedApk = f
+        }
 
         createNotificationChannel()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (Build.VERSION.SDK_INT >= 33) {
             if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
             }
         }
 
@@ -265,8 +271,67 @@ class MainActivity : AppCompatActivity() {
         root.addView(bottomBar)
         setContentView(root)
 
-        // Автозапуск проверки и установки свежего APK при старте
+        // Автозапуск проверки свежего APK при старте
         downloadAndInstallUpdate()
+    }
+
+    private fun promptApkInstall(apkFile: File, title: String) {
+        lastDownloadedApk = apkFile
+        getSharedPreferences("prefs", MODE_PRIVATE).edit().putString("last_apk_path", apkFile.absolutePath).apply()
+
+        val uri = FileProvider.getUriForFile(this, "$packageName.provider", apkFile)
+        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+        // Карточка в чате с синей кнопкой установки
+        runOnUiThread {
+            val wrapper = appendMessage("Система", "📦 Доступно обновление: $title", false, null, null)
+            val bubble = (wrapper as? LinearLayout)?.getChildAt(0) as? LinearLayout
+            if (bubble != null) {
+                val btnInstall = Button(this).apply {
+                    setText("📦 Установить APK")
+                    setTextColor(0xFFFFFFFF.toInt())
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 16f
+                        setColor(0xFF0A84FF.toInt())
+                    }
+                    setPadding(24, 12, 24, 12)
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                        setMargins(0, 12, 0, 0)
+                    }
+                    setOnClickListener {
+                        startActivity(installIntent)
+                    }
+                }
+                bubble.addView(btnInstall)
+            }
+        }
+
+        // Всплывающее окно AlertDialog
+        runOnUiThread {
+            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(title)
+                .setMessage("Сборка успешно завершена и скачана. Установить сейчас?")
+                .setPositiveButton("Установить") { _, _ ->
+                    startActivity(installIntent)
+                }
+                .setNegativeButton("Позже", null)
+                .show()
+        }
+    }
+
+    private fun installLatestApk(): String {
+        val apk = lastDownloadedApk ?: File(cacheDir, "update.apk").let { if (it.exists()) it else null }
+            ?: cacheDir.listFiles()?.firstOrNull { it.name.endsWith(".apk") }
+        
+        if (apk != null && apk.exists()) {
+            promptApkInstall(apk, "Обновление APK")
+            return "Открываю установщик для APK: ${apk.name}"
+        }
+        return "Скачанный APK-файл не найден. Сначала выполните сборку или скачайте обновление."
     }
 
     private fun createNotificationChannel() {
@@ -541,13 +606,9 @@ class MainActivity : AppCompatActivity() {
                     dlConn.inputStream.use { inp -> file.outputStream().use { inp.copyTo(it) } }
                     file
                 }
-                appendMessage("Система", "Обновление скачано! Запускаю установку...", false, null, null)
-                val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.provider", apkFile)
-                val intent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                withContext(Dispatchers.Main) {
+                    promptApkInstall(apkFile, "Обновление готово к установке")
                 }
-                startActivity(intent)
             } catch (e: Exception) {
                 appendMessage("Система", "Ошибка обновления: ${e.message}", false, null, null)
             }
@@ -623,8 +684,7 @@ class MainActivity : AppCompatActivity() {
                                             NotificationManagerCompat.from(this@MainActivity).notify(1001, notification)
 
                                             withContext(Dispatchers.Main) {
-                                                startActivity(installIntent)
-                                                appendMessage("Система", "✨ Сборка успешна! Открываю установщик APK...", false, null, null)
+                                                promptApkInstall(apkFile, "Обновление готово к установке")
                                             }
                                         }
                                     }
@@ -851,6 +911,7 @@ class MainActivity : AppCompatActivity() {
                                     "search_local_files" -> searchLocalFiles(args.getString("query"))
                                     "read_self_code" -> readSelfCode(args.getString("path"))
                                     "download_image_from_web" -> downloadImageFromWeb(args.getString("query_or_url"), args.getString("filename"))
+                                    "install_latest_apk" -> installLatestApk()
                                     else -> "Инструмент недоступен"
                                 }
                                 textResult += "Вызов $fn -> $toolRes\n"
@@ -910,6 +971,7 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "update_self_code").put("description", "Обновить свой код").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("new_content", JSONObject().put("type", "STRING")).put("commit_msg", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("new_content").put("commit_msg"))))
             .put(JSONObject().put("name", "generate_image").put("description", "Создать изображение").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("prompt", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("prompt").put("filename"))))
             .put(JSONObject().put("name", "download_image_from_web").put("description", "Скачать или найти изображение в сети по запросу или ссылке").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("query_or_url", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("query_or_url").put("filename"))))
+            .put(JSONObject().put("name", "install_latest_apk").put("description", "Открывает системный установщик для последнего скачанного APK-файла из кэша (используй, когда пользователь просит открыть, запустить или установить скачанный APK)").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject())))
             .put(JSONObject().put("name", "run_ffmpeg").put("description", "Монтаж видео FFmpeg").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("cmd", JSONObject().put("type", "STRING")).put("input_file", JSONObject().put("type", "STRING")).put("output_file", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("cmd").put("input_file").put("output_file"))))
             .put(JSONObject().put("name", "build_external_apk").put("description", "Собрать новый APK на GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
             .put(JSONObject().put("name", "run_parallel_agents").put("description", "Запуск параллельных подагентов").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("tasks_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("tasks_json"))))
@@ -998,6 +1060,7 @@ class MainActivity : AppCompatActivity() {
                                         resGen
                                     }
                                     "download_image_from_web" -> downloadImageFromWeb(args.getString("query_or_url"), args.getString("filename"))
+                                    "install_latest_apk" -> installLatestApk()
                                     "run_ffmpeg" -> runFfmpeg(args.getString("cmd"), args.getString("input_file"), args.getString("output_file"))
                                     "build_external_apk" -> buildExternalApk(args.getString("repo_name"), args.getString("files_json"))
                                     "run_parallel_agents" -> runParallelAgents(args.getString("tasks_json"))
@@ -1056,6 +1119,7 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "search_local_files").put("description", "Поиск файлов по имени или содержимому").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("query", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("query"))))
             .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код с GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
             .put(JSONObject().put("name", "download_image_from_web").put("description", "Скачать или найти изображение в сети").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("query_or_url", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("query_or_url").put("filename"))))
+            .put(JSONObject().put("name", "install_latest_apk").put("description", "Открывает системный установщик для последнего скачанного APK-файла").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject())))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val modelName = prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
