@@ -811,6 +811,19 @@ class MainActivity : AppCompatActivity() {
         statusLabel.setText(fName)
     }
 
+    private fun addTraffic(bytes: Long) {
+        if (bytes <= 0) return
+        totalBytesTransferred += bytes
+        val text = if (totalBytesTransferred < 1024 * 1024) {
+            String.format("⚡ Трафик: %.1f КБ | Модель: Gemini-Pro", totalBytesTransferred / 1024.0)
+        } else {
+            String.format("⚡ Трафик: %.2f МБ | Модель: Gemini-Pro", totalBytesTransferred / (1024.0 * 1024.0))
+        }
+        runOnUiThread {
+            trafficMeter.setText(text)
+        }
+    }
+
     private fun appendMessage(sender: String, text: String, isUser: Boolean, mediaUri: Uri?, mimeType: String?): View {
         val msgWrapper = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
