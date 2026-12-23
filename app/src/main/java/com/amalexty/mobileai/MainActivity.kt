@@ -1336,12 +1336,11 @@ class MainActivity : AppCompatActivity() {
             gravity = if (isUser) Gravity.END else Gravity.START
         }
 
+        val maxBubbleWidth = (resources.displayMetrics.widthPixels * 0.82).toInt()
         val bubble = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(26, 16, 26, 14)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                width = LinearLayout.LayoutParams.WRAP_CONTENT
-            }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 if (isUser) {
@@ -1363,7 +1362,7 @@ class MainActivity : AppCompatActivity() {
                 setStroke(2, 0xFF2B3A4C.toInt())
             }
             val tv = TextView(this).apply {
-                this.text = text
+                setText(text)
                 setTextColor(0xFF64B5F6.toInt())
                 textSize = 12.5f
                 setTypeface(null, android.graphics.Typeface.BOLD)
@@ -1443,20 +1442,21 @@ class MainActivity : AppCompatActivity() {
                 val formattedText = text.replace(Regex("\\*\\*(.+?)\\*\\*"), "<b>$1</b>").replace("\n", "<br>")
                 val tv = TextView(this).apply {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                        this.text = android.text.Html.fromHtml(formattedText, android.text.Html.FROM_HTML_MODE_LEGACY)
+                        setText(android.text.Html.fromHtml(formattedText, android.text.Html.FROM_HTML_MODE_LEGACY))
                     } else {
                         @Suppress("DEPRECATION")
-                        this.text = android.text.Html.fromHtml(formattedText)
+                        setText(android.text.Html.fromHtml(formattedText))
                     }
                     setTextColor(0xFFFFFFFF.toInt())
                     textSize = 15.5f
                     setTextIsSelectable(false)
+                    maxWidth = maxBubbleWidth
                     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 }
                 bubble.addView(tv)
             }
 
-            // Telegram time + status badge
+            // Telegram time + status badge under the text
             val timeCal = java.util.Calendar.getInstance()
             val timeStr = String.format("%02d:%02d", timeCal.get(java.util.Calendar.HOUR_OF_DAY), timeCal.get(java.util.Calendar.MINUTE))
             val metaTv = TextView(this).apply {
