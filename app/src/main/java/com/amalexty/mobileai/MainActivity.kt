@@ -1075,6 +1075,11 @@ class MainActivity : AppCompatActivity() {
         if (ghToken.isEmpty()) { showKeysDialog(); return }
         appendMessage("Система", "Проверка обновлений на GitHub...", false, null, null)
         sendNotification("Обновление", "Поиск новых версий приложения на GitHub...")
+        runOnUiThread {
+            buildStatusMeter.setText("🟡 Статус: Скачивание обновления...")
+            buildStatusMeter.setTextColor(0xFFFBBC05.toInt())
+            (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FBBC05.toInt())
+        }
         scope.launch {
             try {
                 val apkFile = withContext(Dispatchers.IO) {
@@ -1099,9 +1104,17 @@ class MainActivity : AppCompatActivity() {
                 }
                 sendNotification("Обновление", "Новая версия успешно скачана!")
                 withContext(Dispatchers.Main) {
+                    buildStatusMeter.setText("🟢 Статус: Обновление готово")
+                    buildStatusMeter.setTextColor(0xFF34A853.toInt())
+                    (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
                     promptApkInstall(apkFile, "Обновление готово к установке")
                 }
             } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    buildStatusMeter.setText("❌ Статус: Ошибка скачивания")
+                    buildStatusMeter.setTextColor(0xFFFF453A.toInt())
+                    (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FF453A.toInt())
+                }
                 appendMessage("Система", "Ошибка обновления: ${e.message}", false, null, null)
             }
         }
