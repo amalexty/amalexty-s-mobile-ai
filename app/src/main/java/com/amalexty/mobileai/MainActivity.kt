@@ -288,7 +288,7 @@ class MainActivity : AppCompatActivity() {
                 val videoView = VideoView(this).apply {
                     layoutParams = LinearLayout.LayoutParams(500, 350).apply { setMargins(0, 0, 0, 8) }
                     setVideoURI(mediaUri)
-                    setOnPreparedListener { mp -> mp.isLooping = true; start() }
+                    setOnPreparedListener { mp -> mp.setLooping(true); start() }
                 }
                 bubble.addView(videoView)
                 val hint = TextView(this).apply {
@@ -908,12 +908,12 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "build_external_apk").put("description", "Создание внешнего APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        val modelName = prefs.getString("gemini_model", "gemini-1.5-flash") ?: "gemini-1.5-flash"
+        val modelName = prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
 
         val payload = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Все ошибки компиляции полностью устранены. Новая стабильная версия собирается.")))))
             .put("contents", history)
-            .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", dexlsSafe(decls))))
+            .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
         val host = "generativelanguage" + ".googleapis.com"
         val url = URL("https://$host/v1beta/models/$modelName:generateContent")
