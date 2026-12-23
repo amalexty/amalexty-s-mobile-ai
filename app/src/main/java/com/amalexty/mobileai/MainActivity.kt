@@ -1435,6 +1435,7 @@ class MainActivity : AppCompatActivity() {
         val h = "api.github" + ".com"
         
         try {
+            val owner = getUserLogin(ghToken)
             val createRepoUrl = URL("https://$h/user/repos")
             val createConn = (createRepoUrl.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -1446,35 +1447,53 @@ class MainActivity : AppCompatActivity() {
             val repoBody = JSONObject().put("name", repoName).put("private", true)
             createConn.outputStream.use { it.write(repoBody.toString().toByteArray()) }
             
+            if (createConn.responseCode != 201 && createConn.responseCode != 422) {
+                val err = createConn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                return "Ошибка создания репозитория (HTTP ${createConn.responseCode}): $err"
+            }
+            
             val filesObj = JSONObject(filesJsonStr)
             val keys = filesObj.keys()
-            val owner = getUserLogin(ghToken)
 
             while (keys.hasNext()) {
                 val path = keys.next()
                 val content = filesObj.getString(path)
                 
-                val putUrl = URL("https://$h/repos/$owner/$repoName/contents/$path")
+                val fileUrl = URL("https://$h/repos/$owner/$repoName/contents/$path")
                 var sha = ""
-                val getC = (putUrl.openConnection() as HttpURLConnection).apply {
+                
+                val getConn = (fileUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
                     setRequestProperty("Authorization", "Bearer $ghToken")
                     setRequestProperty("Accept", "application/vnd.github+json")
                 }
-                if (getC.responseCode == 200) {
-                    sha = JSONObject(getC.inputStream.bufferedReader().use { it.readText() }).getString("sha")
+                if (getConn.responseCode == 200) {
+                    try {
+                        val getResp = JSONObject(getConn.inputStream.bufferedReader().use { it.readText() })
+                        sha = getResp.optString("sha", "")
+                    } catch (_: Exception) {}
                 }
 
-                val putC = (putUrl.openConnection() as HttpURLConnection).apply {
+                val putConn = (fileUrl.openConnection() as HttpURLConnection).apply {
                     requestMethod = "PUT"
                     setRequestProperty("Authorization", "Bearer $ghToken")
                     setRequestProperty("Accept", "application/vnd.github+json")
                     setRequestProperty("Content-Type", "application/json")
                     doOutput = true
                 }
-                val putBody = JSONObject().put("message", "Add $path").put("content", Base64.encodeToString(content.toByteArray(), Base64.NO_WRAP))
-                if (sha.isNotEmpty()) putBody.put("sha", sha)
-                putC.outputStream.use { it.write(putBody.toString().toByteArray()) }
-                putC.inputStream.close()
+                val putBody = JSONObject()
+                    .put("message", "Add or update $path")
+                    .put("content", Base64.encodeToString(content.toByteArray(), Base64.NO_WRAP))
+                if (sha.isNotEmpty()) {
+                    putBody.put("sha", sha)
+                }
+                putConn.outputStream.use { it.write(putBody.toString().toByteArray()) }
+                
+                if (putConn.responseCode !in 200..299) {
+                    val err = putConn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                    return "Ошибка загрузки файла $path (HTTP ${putConn.responseCode}): $err"
+                }
+                putConn.inputStream.close()
             }
 
             val workflowYml = StringBuilder().apply {
@@ -1504,7 +1523,20 @@ class MainActivity : AppCompatActivity() {
                 append("          files: app/build/outputs/apk/debug/app-debug.apk\n")
             }.toString()
 
-            val wfUrl = URL("https://$h/repos/$owner/$repoName/contents/.github/workflows/build.yml")
+            val wfPath = ".github/workflows/build.yml"
+            val wfUrl = URL("https://$h/repos/$owner/$repoName/contents/$wfPath")
+            var wfSha = ""
+            val getWfConn = (wfUrl.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
+            if (getWfConn.responseCode == 200) {
+                try {
+                    wfSha = JSONObject(getWfConn.inputStream.bufferedReader().use { it.readText() }).optString("sha", "")
+                } catch (_: Exception) {}
+            }
+
             val putWf = (wfUrl.openConnection() as HttpURLConnection).apply {
                 requestMethod = "PUT"
                 setRequestProperty("Authorization", "Bearer $ghToken")
@@ -1512,11 +1544,21 @@ class MainActivity : AppCompatActivity() {
                 setRequestProperty("Content-Type", "application/json")
                 doOutput = true
             }
-            val wfBody = JSONObject().put("message", "Add workflow").put("content", Base64.encodeToString(workflowYml.toByteArray(), Base64.NO_WRAP))
+            val wfBody = JSONObject()
+                .put("message", "Add workflow")
+                .put("content", Base64.encodeToString(workflowYml.toByteArray(), Base64.NO_WRAP))
+            if (wfSha.isNotEmpty()) {
+                wfBody.put("sha", wfSha)
+            }
             putWf.outputStream.use { it.write(wfBody.toString().toByteArray()) }
+            
+            if (putWf.responseCode !in 200..299) {
+                val err = putWf.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                return "Ошибка загрузки workflow (HTTP ${putWf.responseCode}): $err"
+            }
             putWf.inputStream.close()
 
-            return "Репозиторий создан, сборка APK запущена!"
+            return "Репозиторий создан/обновлен, файлы загружены последовательно, сборка APK запущена!"
         } catch (e: Exception) {
             return "Ошибка: ${e.message}"
         }
