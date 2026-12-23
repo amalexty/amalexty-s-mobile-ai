@@ -254,6 +254,8 @@ class MainActivity : AppCompatActivity() {
             background = inputBg
             setPadding(24, 16, 24, 16)
             textSize = 15f
+            isFocusable = true
+            isFocusableInTouchMode = true
         }
 
         btnSend = Button(this).apply {
