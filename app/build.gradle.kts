@@ -37,4 +37,5 @@ dependencies {
     implementation("com.google.android.material:material:1.11.0")
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    implementation("io.github.maitrungduc1410:ffmpeg-kit-https:6.0.1")
 }
