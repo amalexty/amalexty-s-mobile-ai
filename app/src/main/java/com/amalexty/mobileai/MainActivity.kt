@@ -1136,6 +1136,9 @@ class MainActivity : AppCompatActivity() {
                 if (ghToken.isEmpty()) return@launch
 
                 withContext(Dispatchers.Main) {
+                    buildStatusMeter.setText("🟡 Статус: Сборка APK на GitHub...")
+                    buildStatusMeter.setTextColor(0xFFFBBC05.toInt())
+                    (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FBBC05.toInt())
                     appendMessage("Система", "⚡ Автономный контроль сборки запущен (до 6 мин)...", false, null, null)
                 }
 
@@ -1158,6 +1161,11 @@ class MainActivity : AppCompatActivity() {
                             
                             if (status == "completed") {
                                 if (conclusion == "success") {
+                                    withContext(Dispatchers.Main) {
+                                        buildStatusMeter.setText("🟡 Статус: Скачивание APK...")
+                                        buildStatusMeter.setTextColor(0xFFFBBC05.toInt())
+                                        (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FBBC05.toInt())
+                                    }
                                     try {
                                         val relConn = (ghApi("releases?per_page=1").openConnection() as HttpURLConnection).apply {
                                             setRequestProperty("Authorization", "Bearer $ghToken")
@@ -1198,6 +1206,9 @@ class MainActivity : AppCompatActivity() {
                                                 NotificationManagerCompat.from(this@MainActivity).notify(1001, notification)
 
                                                 withContext(Dispatchers.Main) {
+                                                    buildStatusMeter.setText("🟢 Статус: Обновление готово")
+                                                    buildStatusMeter.setTextColor(0xFF34A853.toInt())
+                                                    (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
                                                     promptApkInstall(apkFile, "Обновление готово к установке")
                                                 }
                                             }
@@ -1209,6 +1220,9 @@ class MainActivity : AppCompatActivity() {
                                     if (repairCount < 3) {
                                         repairCount++
                                         withContext(Dispatchers.Main) {
+                                            buildStatusMeter.setText("🔴 Статус: Авторемонт ($repairCount/3)")
+                                            buildStatusMeter.setTextColor(0xFFFF453A.toInt())
+                                            (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FF453A.toInt())
                                             appendMessage("Система", "[Авторемонт: обнаружена ошибка компиляции, исправляю...]\n$errLog", false, null, null)
                                         }
                                         try {
@@ -1235,6 +1249,9 @@ class MainActivity : AppCompatActivity() {
                                         } catch (_: Exception) {}
                                     } else {
                                         withContext(Dispatchers.Main) {
+                                            buildStatusMeter.setText("❌ Статус: Ошибка сборки")
+                                            buildStatusMeter.setTextColor(0xFFFF453A.toInt())
+                                            (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FF453A.toInt())
                                             appendMessage("Система", "❌ Сборка упала после 3 автопопыток ремонта:\n$errLog", false, null, null)
                                         }
                                         break
