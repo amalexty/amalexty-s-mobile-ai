@@ -36,6 +36,7 @@ import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.util.zip.ZipInputStream
 
 class MainActivity : AppCompatActivity() {
@@ -320,9 +321,16 @@ class MainActivity : AppCompatActivity() {
             if (mediaUri.toString().isNotEmpty()) {
                 if (mimeType.startsWith("image")) {
                     val imgView = ImageView(this).apply {
-                        layoutParams = LinearLayout.LayoutParams(500, 500).apply { setMargins(0, 0, 0, 8) }
+                        layoutParams = LinearLayout.LayoutParams(600, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 8) }
+                        adjustViewBounds = true
                         setImageURI(mediaUri)
-                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = 16f
+                            setColor(0xFF161618.toInt())
+                        }
+                        clipToOutline = true
                     }
                     bubble.addView(imgView)
                 } else if (mimeType.startsWith("video")) {
@@ -751,6 +759,54 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun downloadImageFromWeb(queryOrUrl: String, filename: String): String {
+        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
+        try {
+            val imgUrlStr = if (queryOrUrl.startsWith("http://") || queryOrUrl.startsWith("https://")) {
+                queryOrUrl
+            } else {
+                val encoded = URLEncoder.encode(queryOrUrl, "UTF-8")
+                val api = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=filetype:bitmap+$encoded&gsrlimit=3&prop=imageinfo&iiprop=url&format=json"
+                val conn = (URL(api).openConnection() as HttpURLConnection).apply {
+                    setRequestProperty("User-Agent", "MobileAI/1.0")
+                }
+                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val pages = json.optJSONObject("query")?.optJSONObject("pages") ?: throw Exception("Изображение не найдено в Wikimedia")
+                var foundUrl: String? = null
+                val keys = pages.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val page = pages.getJSONObject(key)
+                    val imageinfo = page.optJSONArray("imageinfo")
+                    if (imageinfo != null && imageinfo.length() > 0) {
+                        foundUrl = imageinfo.getJSONObject(0).optString("url", null)
+                        if (foundUrl != null) break
+                    }
+                }
+                foundUrl ?: throw Exception("URL изображения не найден")
+            }
+
+            val url = URL(imgUrlStr)
+            val imgConn = (url.openConnection() as HttpURLConnection).apply {
+                setRequestProperty("User-Agent", "MobileAI/1.0")
+            }
+            val bytes = imgConn.inputStream.use { it.readBytes() }
+
+            dir.findFile(filename)?.delete()
+            val f = dir.createFile("image/*", filename) ?: return "Ошибка сохранения файла"
+            contentResolver.openOutputStream(f.uri)?.use { it.write(bytes) }
+
+            // Показываем картинку прямо в чате
+            runOnUiThread {
+                appendMessage("AI", "Картинка: $filename", false, f.uri, "image/*")
+            }
+
+            return "Изображение успешно скачано и сохранено: $filename (путь: ${f.uri})"
+        } catch (e: Exception) {
+            return "Ошибка скачивания изображения: ${e.message}"
+        }
+    }
+
     private suspend fun runParallelAgents(tasksJsonStr: String): String {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val apiKeyRaw = prefs.getString("api_key", "") ?: ""
@@ -792,6 +848,7 @@ class MainActivity : AppCompatActivity() {
                                     "fetch_webpage" -> fetchWebpage(args.getString("url"))
                                     "search_local_files" -> searchLocalFiles(args.getString("query"))
                                     "read_self_code" -> readSelfCode(args.getString("path"))
+                                    "download_image_from_web" -> downloadImageFromWeb(args.getString("query_or_url"), args.getString("filename"))
                                     else -> "Инструмент недоступен"
                                 }
                                 textResult += "Вызов $fn -> $toolRes\n"
@@ -850,6 +907,7 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой код").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
             .put(JSONObject().put("name", "update_self_code").put("description", "Обновить свой код").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("new_content", JSONObject().put("type", "STRING")).put("commit_msg", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("new_content").put("commit_msg"))))
             .put(JSONObject().put("name", "generate_image").put("description", "Создать изображение").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("prompt", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("prompt").put("filename"))))
+            .put(JSONObject().put("name", "download_image_from_web").put("description", "Скачать или найти изображение в сети по запросу или ссылке").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("query_or_url", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("query_or_url").put("filename"))))
             .put(JSONObject().put("name", "run_ffmpeg").put("description", "Монтаж видео FFmpeg").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("cmd", JSONObject().put("type", "STRING")).put("input_file", JSONObject().put("type", "STRING")).put("output_file", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("cmd").put("input_file").put("output_file"))))
             .put(JSONObject().put("name", "build_external_apk").put("description", "Собрать новый APK на GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
             .put(JSONObject().put("name", "run_parallel_agents").put("description", "Запуск параллельных подагентов").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("tasks_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("tasks_json"))))
@@ -926,7 +984,18 @@ class MainActivity : AppCompatActivity() {
                                     "fetch_webpage" -> fetchWebpage(args.getString("url"))
                                     "read_self_code" -> readSelfCode(args.getString("path"))
                                     "update_self_code" -> updateSelfCode(args.getString("path"), args.getString("new_content"), args.optString("commit_msg", "Self update"))
-                                    "generate_image" -> generateImage(args.getString("prompt"), args.getString("filename"), k)
+                                    "generate_image" -> {
+                                        val resGen = generateImage(args.getString("prompt"), args.getString("filename"), k)
+                                        val dir = folderUri?.let { DocumentFile.fromTreeUri(this@MainActivity, it) }
+                                        val f = dir?.findFile(args.getString("filename"))
+                                        if (f != null) {
+                                            runOnUiThread {
+                                                appendMessage("AI", "Сгенерированная картинка: ${args.getString("filename")}", false, f.uri, "image/*")
+                                            }
+                                        }
+                                        resGen
+                                    }
+                                    "download_image_from_web" -> downloadImageFromWeb(args.getString("query_or_url"), args.getString("filename"))
                                     "run_ffmpeg" -> runFfmpeg(args.getString("cmd"), args.getString("input_file"), args.getString("output_file"))
                                     "build_external_apk" -> buildExternalApk(args.getString("repo_name"), args.getString("files_json"))
                                     "run_parallel_agents" -> runParallelAgents(args.getString("tasks_json"))
@@ -984,6 +1053,7 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "fetch_webpage").put("description", "Загрузить содержимое веб-страницы").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("url", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("url"))))
             .put(JSONObject().put("name", "search_local_files").put("description", "Поиск файлов по имени или содержимому").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("query", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("query"))))
             .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код с GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
+            .put(JSONObject().put("name", "download_image_from_web").put("description", "Скачать или найти изображение в сети").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("query_or_url", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("query_or_url").put("filename"))))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val modelName = prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
