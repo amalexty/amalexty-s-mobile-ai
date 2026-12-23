@@ -122,7 +122,7 @@ class MainActivity : AppCompatActivity() {
             thinkingTimerText = TextView(this).apply {
                 setText(" (0с)")
                 setTextColor(0xFF9AA0A6.toInt())
-                textSize: Float = 13f
+                textSize = 13f
             }
 
             row.addView(spark)
