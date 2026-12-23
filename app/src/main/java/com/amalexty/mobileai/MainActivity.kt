@@ -876,7 +876,7 @@ class MainActivity : AppCompatActivity() {
         lastUserText = text; lastUserUri = mediaUri; lastUserMime = mimeType
         inputEdit.setText("")
         attachedFileUri = null; attachedMimeType = null
-        try { attachmentBar.visibility = View.GONE } catch (_: Exception) {}
+        
         appendMessage("Вы", text.ifEmpty { "[Медиафайл]" }, true, mediaUri, mimeType)
 
         val parts = JSONArray()
