@@ -1113,7 +1113,19 @@ class MainActivity : AppCompatActivity() {
                         setRequestProperty("Accept", "application/octet-stream")
                     }
                     val file = File(cacheDir, "update.apk")
-                    dlConn.inputStream.use { inp -> file.outputStream().use { inp.copyTo(it) } }
+                    val downloadedBytes = dlConn.inputStream.use { inp ->
+                        file.outputStream().use { out ->
+                            var count = 0L
+                            val buffer = ByteArray(8192)
+                            var read: Int
+                            while (inp.read(buffer).also { read = it } != -1) {
+                                out.write(buffer, 0, read)
+                                count += read
+                            }
+                            count
+                        }
+                    }
+                    addTraffic(downloadedBytes)
                     file
                 }
                 sendNotification("Обновление", "Новая версия успешно скачана!")
