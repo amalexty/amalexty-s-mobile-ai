@@ -86,7 +86,7 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val titleLabel = TextView(this).apply {
-            text = "Mobile AI • Xiaomi Dark (Turbo)"
+            setText("Mobile AI • Xiaomi Dark (Turbo)")
             setTextColor(0xFFFFFFFF.toInt())
             textSize = 17f
             setTypeface(null, android.graphics.Typeface.BOLD)
@@ -100,7 +100,7 @@ class MainActivity : AppCompatActivity() {
         titleContainer.addView(statusLabel)
 
         val btnMenu = Button(this).apply {
-            text = "⋮"
+            setText("⋮")
             textSize = 20f
             setTextColor(0xFFFFFFFF.toInt())
             setBackgroundColor(Color.TRANSPARENT)
@@ -174,7 +174,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val btnAttach = Button(this).apply {
-            text = "📎"
+            setText("📎")
             textSize = 18f
             setTextColor(0xFFFFFFFF.toInt())
             setBackgroundColor(Color.TRANSPARENT)
@@ -201,7 +201,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnSend = Button(this).apply {
-            text = "▶"
+            setText("▶")
             textSize = 16f
             setTextColor(0xFFFFFFFF.toInt())
             background = GradientDrawable().apply {
@@ -310,7 +310,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 val btnPlay = Button(this).apply {
-                    text = "▶"
+                    setText("▶")
                     textSize = 14f
                     setTextColor(0xFFFFFFFF.toInt())
                     layoutParams = LinearLayout.LayoutParams(80, 80)
@@ -324,7 +324,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 val audioName = TextView(this).apply {
-                    text = "🎵 Аудиозапись"
+                    setText("🎵 Аудиозапись")
                     setTextColor(0xFFFFFFFF.toInt())
                     textSize = 13f
                     setPadding(12, 0, 0, 0)
