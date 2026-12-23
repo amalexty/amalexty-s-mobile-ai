@@ -2049,26 +2049,71 @@ class MainActivity : AppCompatActivity() {
         return raw.split(",", "\n", ";").map { it.trim() }.filter { it.isNotEmpty() }
     }
 
-    private suspend fun callGeminiWithKeyPool(rawKeyOrNull: String? = null): JSONObject {
-        val keys = getApiKeysList().ifEmpty { listOfNotNull(rawKeyOrNull).filter { it.isNotEmpty() } }
-        if (keys.isEmpty()) throw Exception("Не указан Gemini API Key")
-        var lastErr: Exception? = null
-        for (attempt in 0 until maxOf(keys.size * 2, 3)) {
-            val key = keys[(keyPoolIndex + attempt) % keys.size]
-            try {
-                val res = callGeminiFull(key)
-                keyPoolIndex = (keyPoolIndex + attempt + 1) % keys.size
-                return res
-            } catch (e: Exception) {
-                lastErr = e
-                val msg = e.message ?: ""
-                if (msg.contains("429") || msg.contains("503")) {
-                    kotlinx.coroutines.delay(2000)
-                    continue
-                } else throw e
+    private fun getModelForRole(roleName: String): String {
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val mode = prefs.getString("model_routing_mode", "auto") ?: "auto"
+        if (mode == "single") {
+            return prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+        }
+        if (mode == "manual") {
+            return when {
+                roleName.contains("Архитектор") || roleName.contains("Тимлид") -> prefs.getString("role_model_lead", "gemini-3.8-pro") ?: "gemini-3.8-pro"
+                roleName.contains("Кодер") -> prefs.getString("role_model_coder", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+                else -> prefs.getString("role_model_qa", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
             }
         }
-        throw lastErr ?: Exception("Ошибка запроса к Gemini")
+        // Автовыбор (Умный роутинг)
+        return when {
+            roleName.contains("Архитектор") || roleName.contains("Тимлид") -> "gemini-3.8-pro"
+            roleName.contains("Кодер") -> "gemini-3.8-flash"
+            else -> "gemini-3.5-flash-lite"
+        }
+    }
+
+    private suspend fun callGeminiWithKeyPool(rawKeyOrNull: String? = null, customModel: String? = null): JSONObject {
+        val keys = getApiKeysList().ifEmpty { listOfNotNull(rawKeyOrNull).filter { it.isNotEmpty() } }
+        if (keys.isEmpty()) throw Exception("Не указан Gemini API Key")
+
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        var currentModelToUse = customModel ?: prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+        val fallbackChain = listOf("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.8-pro")
+
+        var lastErr: Exception? = null
+        for (modelAttempt in 0 until 3) {
+            for (attempt in 0 until maxOf(keys.size * 2, 3)) {
+                val key = keys[(keyPoolIndex + attempt) % keys.size]
+                try {
+                    updateThinkingBubble("🤖 Вызываю модель $currentModelToUse (ключ ${key.take(6)})...")
+                    val res = callGeminiFull(key, currentModelToUse)
+                    keyPoolIndex = (keyPoolIndex + attempt + 1) % keys.size
+                    return res
+                } catch (e: Exception) {
+                    lastErr = e
+                    val msg = e.message ?: ""
+                    if (msg.contains("404")) {
+                        updateThinkingBubble("⚠️ Модель $currentModelToUse не найдена (404) — переключаюсь на gemini-3.8-flash...")
+                        currentModelToUse = "gemini-3.8-flash"
+                        prefs.edit().putString("gemini_model", currentModelToUse).apply()
+                        break
+                    } else if (msg.contains("429") || msg.contains("503") || msg.contains("500")) {
+                        updateThinkingBubble("⚠️ Перегрузка сервера ($msg) — меняю ключ и повторяю...")
+                        delay(2000)
+                        continue
+                    } else if (msg.contains("IOException") || msg.contains("SocketTimeout") || msg.contains("timeout")) {
+                        updateThinkingBubble("⚠️ Сбой сети — жду 2.5с и повторяю попытку...")
+                        delay(2500)
+                        continue
+                    } else {
+                        throw e
+                    }
+                }
+            }
+            // Переключаем модель по цепочке резерва
+            val nextIdx = (fallbackChain.indexOf(currentModelToUse) + 1).coerceAtMost(fallbackChain.size - 1)
+            currentModelToUse = fallbackChain[nextIdx]
+            updateThinkingBubble("🔄 Переключаюсь на резервную модель: $currentModelToUse...")
+        }
+        throw lastErr ?: Exception("Исчерпаны все ключи и резервные модели Gemini.")
     }
 
     private fun callGeminiFull(apiKey: String): JSONObject {
