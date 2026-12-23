@@ -1618,7 +1618,6 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {
             return "Ошибка: ${e.message}"
         }
-    }
 
     }
     private fun getUserLogin(ghToken: String): String {
