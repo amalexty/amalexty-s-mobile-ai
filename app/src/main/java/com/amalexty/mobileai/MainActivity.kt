@@ -1190,16 +1190,50 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateStatus() {
         val fName = folderUri?.let { DocumentFile.fromTreeUri(this, it)?.name } ?: "Папка не выбрана"
-        statusLabel.setText(fName)
+        statusLabel.setText("📁 $currentProject | $fName")
     }
 
-    private fun addTraffic(bytes: Long) {
+    private fun addAiTraffic(bytes: Long) {
         if (bytes <= 0) return
-        totalBytesTransferred += bytes
-        val text = if (totalBytesTransferred < 1024 * 1024) {
-            String.format("⚡ Трафик: %.1f КБ | Модель: Gemini-3.8-Flash", totalBytesTransferred / 1024.0)
+        trafficAiBytes += bytes
+        trafficAiRequests++
+        saveTraffic()
+        updateTrafficDisplay()
+    }
+
+    private fun addGhTraffic(bytes: Long) {
+        if (bytes <= 0) return
+        trafficGhBytes += bytes
+        trafficGhRequests++
+        saveTraffic()
+        updateTrafficDisplay()
+    }
+
+    private fun addMediaTraffic(bytes: Long) {
+        if (bytes <= 0) return
+        trafficMediaBytes += bytes
+        trafficMediaRequests++
+        saveTraffic()
+        updateTrafficDisplay()
+    }
+
+    private fun saveTraffic() {
+        getSharedPreferences("prefs", MODE_PRIVATE).edit()
+            .putLong("tr_ai_bytes", trafficAiBytes)
+            .putInt("tr_ai_reqs", trafficAiRequests)
+            .putLong("tr_gh_bytes", trafficGhBytes)
+            .putInt("tr_gh_reqs", trafficGhRequests)
+            .putLong("tr_media_bytes", trafficMediaBytes)
+            .putInt("tr_media_reqs", trafficMediaRequests)
+            .apply()
+    }
+
+    private fun updateTrafficDisplay() {
+        val total = trafficAiBytes + trafficGhBytes + trafficMediaBytes
+        val text = if (total < 1024 * 1024) {
+            String.format("⚡ Трафик: %.1f КБ", total / 1024.0)
         } else {
-            String.format("⚡ Трафик: %.2f МБ | Модель: Gemini-3.8-Flash", totalBytesTransferred / (1024.0 * 1024.0))
+            String.format("⚡ Трафик: %.2f МБ", total / (1024.0 * 1024.0))
         }
         runOnUiThread {
             trafficMeter.setText(text)
