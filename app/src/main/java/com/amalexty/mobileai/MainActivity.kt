@@ -1631,42 +1631,42 @@ class MainActivity : AppCompatActivity() {
         scope.launch {
             try {
                 val apkFile = withContext(Dispatchers.IO) {
-                    val conn = (ghApi("releases?per_page=1").openConnection() as HttpURLConnection).apply {
+                    val conn = (ghApi("releases/latest").openConnection() as HttpURLConnection).apply {
                         setRequestProperty("Authorization", "Bearer $ghToken")
                         setRequestProperty("Accept", "application/vnd.github+json")
                     }
-                    val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
-                    if (arr.length() == 0) throw Exception("Сборка еще не готова, подождите 2-3 минуты")
-                    val json = arr.getJSONObject(0)
+                    if (conn.responseCode !in 200..299) throw Exception("Релиз не найден (HTTP ${conn.responseCode})")
+                    val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
                     val assets = json.getJSONArray("assets")
-                    if (assets.length() == 0) throw Exception("Сборка еще не готова, подождите 2-3 минуты")
+                    if (assets.length() == 0) throw Exception("В релизе нет файлов assets")
                     val assetUrl = assets.getJSONObject(0).getString("url")
 
                     val dlConn = (URL(assetUrl).openConnection() as HttpURLConnection).apply {
                         setRequestProperty("Authorization", "Bearer $ghToken")
                         setRequestProperty("Accept", "application/octet-stream")
+                        instanceFollowRedirects = false
+                    }
+                    val code = dlConn.responseCode
+                    val actualDlUrl = if (code == 302 || code == 301 || code == 307 || code == 303) {
+                        dlConn.getHeaderField("Location") ?: assetUrl
+                    } else {
+                        assetUrl
+                    }
+
+                    val finalConn = (URL(actualDlUrl).openConnection() as HttpURLConnection).apply {
+                        // Без заголовка Authorization для CDN/S3
                     }
                     val file = File(cacheDir, "update.apk")
-                    val totalLen = dlConn.contentLengthLong
-                    val downloadedBytes = dlConn.inputStream.use { inp ->
-                        file.outputStream().use { out ->
-                            var count = 0L
-                            val buffer = ByteArray(8192)
-                            var read: Int
-                            while (inp.read(buffer).also { read = it } != -1) {
-                                out.write(buffer, 0, read)
-                                count += read
-                                if (totalLen > 0) {
-                                    val pct = (count * 100 / totalLen).toInt().coerceIn(0, 100)
-                                    withContext(Dispatchers.Main) {
-                                        buildStatusMeter.setText("🟡 Скачивание: $pct%")
-                                    }
-                                }
-                            }
-                            count
-                        }
+                    val totalLen = finalConn.contentLengthLong
+                    val bytes = finalConn.inputStream.use { it.readBytes() }
+
+                    if (bytes.size < 5_000_000 || bytes[0] != 0x50.toByte() || bytes[1] != 0x4B.toByte()) {
+                        val preview = String(bytes.take(200).toByteArray())
+                        throw Exception("Ошибка скачивания APK (неверный формат):\n$preview")
                     }
-                    addGhTraffic(downloadedBytes)
+
+                    file.writeBytes(bytes)
+                    addGhTraffic(bytes.size.toLong())
                     file
                 }
                 sendNotification("Обновление", "Новая версия успешно скачана!")
