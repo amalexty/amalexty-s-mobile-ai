@@ -1413,6 +1413,7 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "forget_memory").put("description", "Удалить факт из долгосрочной памяти").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("keyword", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("keyword"))))
             .put(JSONObject().put("name", "download_image_from_web").put("description", "Скачать или найти изображение в сети").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("query_or_url", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("query_or_url").put("filename"))))
             .put(JSONObject().put("name", "install_latest_apk").put("description", "Открывает системный установщик для последнего скачанного APK-файла").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject())))
+            .put(JSONObject().put("name", "send_notification").put("description", "Отправить системное Push-уведомление Android").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("title", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("title").put("message"))))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val modelName = prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
