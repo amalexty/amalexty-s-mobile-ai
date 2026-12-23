@@ -484,6 +484,58 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun watchBuildAndNotify() {
+        scope.launch(Dispatchers.IO) {
+            val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return@launch
+            if (ghToken.isEmpty()) return@launch
+
+            withContext(Dispatchers.Main) {
+                appendMessage("Система", "🔄 Код изменен. Запущена облачная сборка APK на GitHub. Ожидайте (~3 мин)...", false, null, null)
+            }
+
+            var attempts = 0
+            while (attempts < 25) {
+                delay(12000)
+                attempts++
+                try {
+                    val conn = (ghApi("actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
+                        setRequestProperty("Authorization", "Bearer $ghToken")
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                    }
+                    if (conn.responseCode in 200..299) {
+                        val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                        val runs = json.getJSONArray("workflow_runs")
+                        if (runs.length() > 0) {
+                            val run = runs.getJSONObject(0)
+                            val status = run.getString("status")
+                            val conclusion = run.optString("conclusion", "")
+                            if (status == "completed") {
+                                if (conclusion == "success") {
+                                    withContext(Dispatchers.Main) {
+                                        val builder = AlertDialog.Builder(this@MainActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                                        builder.setTitle("✨ Обновление готово!")
+                                        builder.setMessage("Новый APK успешно собран на GitHub. Установить обновление сейчас?")
+                                        builder.setPositiveButton("Установить") { _, _ ->
+                                            downloadAndInstallUpdate()
+                                        }
+                                        builder.setNegativeButton("Позже", null)
+                                        builder.show()
+                                    }
+                                } else {
+                                    val err = getLatestBuildError()
+                                    withContext(Dispatchers.Main) {
+                                        appendMessage("Система", "❌ Ошибка сборки на GitHub:\n$err", false, null, null)
+                                    }
+                                }
+                                break
+                            }
+                        }
+                    }
+                } catch (_: Exception) {}
+            }
+        }
+    }
+
     private fun readSelfCode(path: String): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val conn = (ghApi("contents/$path").openConnection() as HttpURLConnection).apply {
@@ -517,7 +569,11 @@ class MainActivity : AppCompatActivity() {
         if (sha.isNotEmpty()) body.put("sha", sha)
         putConn.outputStream.use { it.write(body.toString().toByteArray()) }
         if (putConn.responseCode !in 200..299) return "Ошибка отправки: HTTP ${putConn.responseCode}"
-        return "Код обновлен! Сборка нового APK займет ~3 минуты. Затем нажмите кнопку обновления."
+        
+        // Запускаем фоновый мониторинг сборки после успешного изменения кода
+        watchBuildAndNotify()
+
+        return "Код обновлен! Запущена авто-сборка. Как только APK будет готов, появится окно установки."
     }
 
     private fun listFiles(): String {
@@ -750,7 +806,6 @@ class MainActivity : AppCompatActivity() {
                             val fn = fc.getString("name")
                             val args = fc.optJSONObject("args") ?: JSONObject()
                             
-                            // Одно обновляющееся сообщение для текущего действия
                             var actionView: View? = null
                             withContext(Dispatchers.Main) {
                                 actionView = appendMessage("Система", "⚡ Выполняю: $fn...", false, null, null)
@@ -774,7 +829,6 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
 
-                            // Удаляем плашку действия после выполнения
                             withContext(Dispatchers.Main) {
                                 actionView?.let { messagesContainer.removeView(it) }
                             }
@@ -870,7 +924,7 @@ class MainActivity : AppCompatActivity() {
         conn.outputStream.use { it.write(payload.toString().toByteArray()) }
         val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
         val respText = stream.bufferedReader().use { it.readText() }
-        if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $respTest")
+        if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $respText")
         return JSONObject(respText)
     }
 }
