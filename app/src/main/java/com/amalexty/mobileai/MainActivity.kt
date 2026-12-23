@@ -123,13 +123,13 @@ class MainActivity : AppCompatActivity() {
 
         val root = LinearLayout(this).apply { 
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF121212.toInt()) 
+            setBackgroundColor(0xFF0D0D0F.toInt()) 
         }
         
         val topBar = LinearLayout(this).apply { 
             orientation = LinearLayout.HORIZONTAL
-            setPadding(24, 20, 24, 20)
-            setBackgroundColor(0xFF161618.toInt())
+            setPadding(28, 24, 28, 24)
+            setBackgroundColor(0xFF141416.toInt())
             gravity = Gravity.CENTER_VERTICAL
         }
 
@@ -138,14 +138,14 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val titleLabel = TextView(this).apply {
-            setText("Mobile AI • Xiaomi Dark (Turbo)")
+            setText("Mobile AI • OLED Pro")
             setTextColor(0xFFFFFFFF.toInt())
-            textSize = 17f
+            textSize = 18f
             setTypeface(null, android.graphics.Typeface.BOLD)
         }
         statusLabel = TextView(this).apply {
-            setTextColor(0xFF9E9E9E.toInt())
-            textSize = 12f
+            setTextColor(0xFF8E8E93.toInt())
+            textSize = 12.5f
         }
         updateStatus()
         titleContainer.addView(titleLabel)
@@ -153,9 +153,13 @@ class MainActivity : AppCompatActivity() {
 
         val btnMenu = Button(this).apply {
             setText("⋮")
-            textSize = 20f
-            setTextColor(0xFFFFFFFF.toInt())
-            setBackgroundColor(Color.TRANSPARENT)
+            textSize = 22f
+            setTextColor(0xFFE5E5EA.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 20f
+                setColor(0xFF222226.toInt())
+            }
             layoutParams = LinearLayout.LayoutParams(110, 110)
             setOnClickListener { view ->
                 val popup = PopupMenu(this@MainActivity, view)
@@ -192,11 +196,11 @@ class MainActivity : AppCompatActivity() {
 
         messagesContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 20, 20, 20)
+            setPadding(24, 24, 24, 24)
         }
         scrollView = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-            setBackgroundColor(0xFF161618.toInt())
+            setBackgroundColor(0xFF0D0D0F.toInt())
             addView(messagesContainer)
         }
 
@@ -209,10 +213,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         attachmentLabel = TextView(this).apply {
-            setTextColor(0xFF4CD964.toInt())
-            setBackgroundColor(0xFF242426.toInt())
-            setPadding(24, 16, 24, 16)
-            textSize = 13f
+            setTextColor(0xFF34C759.toInt())
+            setBackgroundColor(0xFF1C1C1E.toInt())
+            setPadding(28, 18, 28, 18)
+            textSize = 13.5f
             visibility = View.GONE
             setOnClickListener {
                 attachedFileUri = null
@@ -224,37 +228,41 @@ class MainActivity : AppCompatActivity() {
 
         val bottomBar = LinearLayout(this).apply { 
             orientation = LinearLayout.HORIZONTAL
-            setPadding(16, 14, 16, 14)
-            setBackgroundColor(0xFF161618.toInt())
+            setPadding(16, 16, 16, 16)
+            setBackgroundColor(0xFF141416.toInt())
             gravity = Gravity.CENTER_VERTICAL 
         }
 
         val btnAttach = Button(this).apply {
             setText("📎")
             textSize = 20f
-            setTextColor(0xFFFFFFFF.toInt())
-            setBackgroundColor(Color.TRANSPARENT)
+            setTextColor(0xFFE5E5EA.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 22f
+                setColor(0xFF222226.toInt())
+            }
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 0)
-            layoutParams = LinearLayout.LayoutParams(130, 110)
+            layoutParams = LinearLayout.LayoutParams(110, 110)
             setOnClickListener { pickFileLauncher.launch("*/*") }
         }
 
         val inputBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 24f
-            setColor(0xFF2C2C2E.toInt())
+            cornerRadius = 26f
+            setColor(0xFF222226.toInt())
         }
         
         inputEdit = EditText(this).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(8, 0, 8, 0)
+                setMargins(12, 0, 12, 0)
             }
-            hint = "Сообщение..."
-            setHintTextColor(0xFF767678.toInt())
+            hint = "Спросите агента..."
+            setHintTextColor(0xFF8E8E93.toInt())
             setTextColor(0xFFFFFFFF.toInt())
             background = inputBg
-            setPadding(24, 16, 24, 16)
+            setPadding(28, 20, 28, 20)
             textSize = 15f
             isFocusable = true
             isFocusableInTouchMode = true
@@ -266,8 +274,8 @@ class MainActivity : AppCompatActivity() {
             setTextColor(0xFFFFFFFF.toInt())
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 24f
-                setColor(0xFF3A3A3C.toInt())
+                cornerRadius = 26f
+                setColor(0xFF0A84FF.toInt())
             }
             layoutParams = LinearLayout.LayoutParams(110, 110)
             setOnClickListener { 
