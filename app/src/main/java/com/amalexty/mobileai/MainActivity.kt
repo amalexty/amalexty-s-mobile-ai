@@ -573,7 +573,6 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {
             return "Ошибка установки будильника: ${e.message}"
         }
-    }
         val apk = lastDownloadedApk ?: File(cacheDir, "update.apk").let { if (it.exists()) it else null }
             ?: cacheDir.listFiles()?.firstOrNull { it.name.endsWith(".apk") }
         
