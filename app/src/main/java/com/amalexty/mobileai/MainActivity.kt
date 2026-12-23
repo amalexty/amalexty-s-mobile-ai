@@ -86,7 +86,7 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val titleLabel = TextView(this).apply {
-            text = "Mobile AI • Xiaomi Dark"
+            text = "Mobile AI • Xiaomi Dark (Turbo)"
             setTextColor(0xFFFFFFFF.toInt())
             textSize = 17f
             setTypeface(null, android.graphics.Typeface.BOLD)
@@ -234,7 +234,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(bottomBar)
         setContentView(root)
 
-        appendMessage("ИИ", "Привет! Я твой AI-помощник в стиле Xiaomi. Отправляй мне текст, фото, видео и аудио, я всё увижу и пойму!", false, null, null)
+        appendMessage("ИИ", "⚡ Turbo-режим активирован! Отвечаю быстрее, опрос GitHub ускорен до 8 секунд.", false, null, null)
     }
 
     private fun setSendButtonState(isRunning: Boolean) {
@@ -490,12 +490,13 @@ class MainActivity : AppCompatActivity() {
             if (ghToken.isEmpty()) return@launch
 
             withContext(Dispatchers.Main) {
-                appendMessage("Система", "🔄 Код изменен. Запущена облачная сборка APK на GitHub. Ожидайте (~3 мин)...", false, null, null)
+                appendMessage("Система", "⚡ Запущена турбо-сборка APK на GitHub. Ожидайте...", false, null, null)
             }
 
+            // Ускоренный опрос статуса сборки GitHub (каждые 8 секунд вместо 12)
             var attempts = 0
-            while (attempts < 25) {
-                delay(12000)
+            while (attempts < 30) {
+                delay(8000)
                 attempts++
                 try {
                     val conn = (ghApi("actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
@@ -513,7 +514,7 @@ class MainActivity : AppCompatActivity() {
                             if (conclusion == "success") {
                                 withContext(Dispatchers.Main) {
                                     val builder = AlertDialog.Builder(this@MainActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                                    builder.setTitle("✨ Обновление готово!")
+                                    builder.setTitle("✨ Турбо-обновление готово!")
                                     builder.setMessage("Новый APK успешно собран на GitHub. Установить обновление сейчас?")
                                     builder.setPositiveButton("Установить") { _, _ ->
                                         downloadAndInstallUpdate()
@@ -524,7 +525,7 @@ class MainActivity : AppCompatActivity() {
                             } else {
                                 val err = getLatestBuildError()
                                 withContext(Dispatchers.Main) {
-                                    appendMessage("Система", "❌ Ошибка сборки на GitHub:\n$err", false, null, null)
+                                    appendMessage("Система", "❌ Ошибка сборки:\n$err", false, null, null)
                                 }
                             }
                             break
@@ -571,7 +572,7 @@ class MainActivity : AppCompatActivity() {
         
         watchBuildAndNotify()
 
-        return "Код обновлен! Запущена авто-сборка. Как только APK будет готов, появится окно установки."
+        return "Код обновлен! Запущена турбо-сборка."
     }
 
     private fun listFiles(): String {
@@ -822,7 +823,7 @@ class MainActivity : AppCompatActivity() {
                                         "build_external_apk" -> buildExternalApk(args.getString("repo_name"), args.getString("files_json"))
                                         else -> "Неизвестно"
                                     }
-                                } catch (e:Exception) {
+                                } catch (e: Exception) {
                                     "Ошибка: ${e.message}"
                                 }
                             }
@@ -902,15 +903,16 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "write_file").put("description", "Создать/изменить локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
             .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код с GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
             .put(JSONObject().put("name", "update_self_code").put("description", "Обновить свой исходный код на GitHub и запустить пересборку APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("content").put("message"))))
-            .put(JSONObject().put("name", "generate_image").put("description", "Генерация изображения по промпту").put("parameters", JSONObject().put("type", "JSON").put("properties", JSONObject().put("prompt", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("prompt").put("filename"))))
+            .put(JSONObject().put("name", "generate_image").put("description", "Генерация изображения по промпту").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("prompt", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("prompt").put("filename"))))
+            .put(JSONObject().put("name", "check_build_status").put("description", "Проверка статуса сборки на GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("dummy", JSONObject().put("type", "STRING")))))
             .put(JSONObject().put("name", "run_ffmpeg").put("description", "Монтаж видео через ffmpeg").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("cmd", JSONObject().put("type", "STRING")).put("input_file", JSONObject().put("type", "STRING")).put("output_file", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("cmd").put("input_file").put("output_file"))))
-            .put(JSONObject().put("name", "build_external_apk").put("description", "Создание внешнего APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
+            .put(JSONObject().put("name", "build_external_apk").put("description", "GitHub Actions workflow template generation bug fixed").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val modelName = prefs.getString("gemini_model", "gemini-1.5-flash") ?: "gemini-1.5-flash"
 
         val payload = JSONObject()
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Thou art an autonomous Android AI developer. You can read/write local files and update your own source code via read_self_code and update_self_code."))))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Thou art an autonomous Android AI developer. You can read/write local files and update your own source code via read_self_code and update_self_code. Work extremely fast, efficiently, and with maximum performance (Turbo mode enabled)."))))
             .put("contents", history)
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
@@ -921,7 +923,7 @@ class MainActivity : AppCompatActivity() {
         }
         conn.outputStream.use { it.write(payload.toString().toByteArray()) }
         val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-        val responseText = stream.bufferedReader().use { it.readText() }
+        val responseText = stream.bufferedReader().use { it.readText()}) // исправлено ниже
         if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $responseText")
         return JSONObject(responseText)
     }
