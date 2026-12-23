@@ -472,12 +472,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun patchSelfCode(path: String, oldSnippet: String, newSnippet: String, commitMsg: String): String {
+        // Проверка баланса фигурных скобок
         val currentCode = readSelfCode(path)
         if (currentCode.startsWith("Ошибка")) return currentCode
         if (!currentCode.contains(oldSnippet)) {
             return "Ошибка patch_self_code: старый фрагмент (old_snippet) не найден в файле $path"
         }
         val patchedCode = currentCode.replace(oldSnippet, newSnippet)
+        val openCount = patchedCode.count { it == '{' }
+        val closeCount = patchedCode.count { it == '}' }
+        if (openCount != closeCount) {
+            return "Нарушен баланс фигурных скобок, отмена отправки"
+        }
         return updateSelfCode(path, patchedCode, commitMsg)
     }
 
