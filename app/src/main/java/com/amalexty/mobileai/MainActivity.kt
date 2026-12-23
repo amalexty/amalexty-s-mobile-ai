@@ -57,6 +57,7 @@ class MainActivity : AppCompatActivity() {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val repo = "amalexty/amalexty-s-mobile-ai"
     private var currentJob: Job? = null
+    private var watchJob: Job? = null
 
     private var keyIndex = 0
 
@@ -543,7 +544,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun watchBuildAndInstall() {
-        scope.launch(Dispatchers.IO) {
+        watchJob?.cancel()
+        watchJob = scope.launch(Dispatchers.IO) {
             val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return@launch
             if (ghToken.isEmpty()) return@launch
 
@@ -923,11 +925,7 @@ class MainActivity : AppCompatActivity() {
                                     "search_local_files" -> searchLocalFiles(args.getString("query"))
                                     "fetch_webpage" -> fetchWebpage(args.getString("url"))
                                     "read_self_code" -> readSelfCode(args.getString("path"))
-                                    "update_self_code" -> {
-                                        val r = updateSelfCode(args.getString("path"), args.getString("new_content"), args.optString("commit_msg", "Self update"))
-                                        watchBuildAndInstall()
-                                        r
-                                    }
+                                    "update_self_code" -> updateSelfCode(args.getString("path"), args.getString("new_content"), args.optString("commit_msg", "Self update"))
                                     "generate_image" -> generateImage(args.getString("prompt"), args.getString("filename"), k)
                                     "run_ffmpeg" -> runFfmpeg(args.getString("cmd"), args.getString("input_file"), args.getString("output_file"))
                                     "build_external_apk" -> buildExternalApk(args.getString("repo_name"), args.getString("files_json"))
