@@ -165,7 +165,7 @@ class MainActivity : AppCompatActivity() {
         updateStatus()
 
         trafficMeter = TextView(this).apply {
-            setText("⚡ Трафик: 0 КБ | Модель: Gemini-Pro")
+            setText("⚡ Трафик: 0 КБ | Модель: Gemini-3.8-Flash")
             setTextColor(0xFF8AB4F8.toInt())
             textSize = 11f
             background = GradientDrawable().apply {
@@ -815,9 +815,9 @@ class MainActivity : AppCompatActivity() {
         if (bytes <= 0) return
         totalBytesTransferred += bytes
         val text = if (totalBytesTransferred < 1024 * 1024) {
-            String.format("⚡ Трафик: %.1f КБ | Модель: Gemini-Pro", totalBytesTransferred / 1024.0)
+            String.format("⚡ Трафик: %.1f КБ | Модель: Gemini-3.8-Flash", totalBytesTransferred / 1024.0)
         } else {
-            String.format("⚡ Трафик: %.2f МБ | Модель: Gemini-Pro", totalBytesTransferred / (1024.0 * 1024.0))
+            String.format("⚡ Трафик: %.2f МБ | Модель: Gemini-3.8-Flash", totalBytesTransferred / (1024.0 * 1024.0))
         }
         runOnUiThread {
             trafficMeter.setText(text)
@@ -1579,7 +1579,7 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "send_notification").put("description", "Отправить системное Push-уведомление Android со звуком и вибро").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("title", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("title").put("message"))))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        val modelName = prefs.getString("gemini_model", "gemini-2.5-pro") ?: "gemini-2.5-pro"
+        val modelName = prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
         
         val payload = JSONObject().put("contents", history).put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
@@ -1750,7 +1750,7 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "send_notification").put("description", "Отправить системное Push-уведомление Android").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("title", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("title").put("message"))))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        val modelName = prefs.getString("gemini_model", "gemini-2.5-pro") ?: "gemini-2.5-pro"
+        val modelName = prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
 
         val payload = JSONObject()
             .put("contents", customHistory)
