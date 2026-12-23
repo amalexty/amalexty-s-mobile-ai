@@ -49,6 +49,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var statusLabel: TextView
     private lateinit var attachmentLabel: TextView
+    private lateinit var buildStatusMeter: TextView
     private lateinit var btnSend: Button
     
     private var attachedFileUri: Uri? = null
