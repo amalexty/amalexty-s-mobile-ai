@@ -292,8 +292,43 @@ class MainActivity : AppCompatActivity() {
         root.addView(attachmentLabel)
         root.addView(bottomBar)
         setContentView(root)
+    }
 
-        downloadAndInstallUpdate()
+    private fun sendNotification(title: String, message: String): String {
+        try {
+            val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    "ai_alerts",
+                    "AI Уведомления",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Важные уведомления от суперагента Mobile AI"
+                    enableLights(true)
+                    enableVibration(true)
+                }
+                notificationManager.createNotificationChannel(channel)
+            }
+
+            if (Build.VERSION.SDK_INT >= 33) {
+                if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 102)
+                }
+            }
+
+            val builder = NotificationCompat.Builder(this, "ai_alerts")
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(title)
+                .setContentText(message)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setAutoCancel(true)
+
+            notificationManager.notify((System.currentTimeMillis() % 10000).toInt(), builder.build())
+            return "Системное Push-уведомление «$title: $message» успешно отправлено."
+        } catch (e: Exception) {
+            return "Ошибка отправки уведомления: ${e.message}"
+        }
     }
 
     private fun showConstitutionDialog() {
