@@ -275,17 +275,14 @@ class MainActivity : AppCompatActivity() {
             setPadding(20, 16, 20, 16)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 width = LinearLayout.LayoutParams.WRAP_CONTENT
-                // Максимальная ширина пузыря 80% экрана
             }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 20f
-                // Стиль ВК: свои сообщения темно-серые/акцентные (#2C2C2E), чужие (#1E1E20)
                 setColor(if (isUser) 0xFF2C2C2E.toInt() else 0xFF1E1E20.toInt())
             }
         }
 
-        // Если есть прикрепленное медиа (Фото, Видео, Аудио)
         if (mediaUri != null && mimeType != null) {
             if (mimeType.startsWith("image")) {
                 val imgView = ImageView(this).apply {
@@ -708,7 +705,8 @@ class MainActivity : AppCompatActivity() {
     private fun sendMessage(text: String, uUri: Uri?, uMime: String?) {
         if (text.isEmpty() && uUri == null) return
 
-        val apiKey = getSharedPreferences("prefs", MODE_PRIVATE).getString("api_key", "") ?: ""
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val apiKey = prefs.getString("api_key", "") ?: ""
         if (apiKey.isEmpty()) { showKeysDialog(); return }
 
         inputEdit.setText("")
@@ -720,7 +718,6 @@ class MainActivity : AppCompatActivity() {
         attachedMimeType = null
         attachmentLabel.visibility = View.GONE
 
-        // Отображаем сообщение пользователя в стиле ВК (справа)
         appendMessage("Вы", text, true, capturedUri, capturedMime)
 
         val parts = JSONArray()
@@ -779,7 +776,6 @@ class MainActivity : AppCompatActivity() {
                             }
                             funcResponses.put(JSONObject().put("functionResponse", JSONObject().put("name", fn).put("response", JSONObject().put("result", result))))
                         } else if (part.has("text")) {
-                            // Ответ ИИ в стиле ВК (слева)
                             appendMessage("ИИ", part.getString("text"), false, null, null)
                         }
                     }
@@ -844,14 +840,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun callGemini(apiKey: String): JSONObject {
         val decls = JSONArray()
-            .put(JSONObject().put("name", "list_files").put("description", "Список файлов в локальной папке"))
+            .put(JSONObject().put("name", "list_files").put("description", "Список файлов в рабочей папке"))
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
             .put(JSONObject().put("name", "write_file").put("description", "Создать/изменить локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
             .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код с GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
-            .put(JSONObject().put("name", "update_self_code").put("description", "Обновить свой исходный код на GitHub и запустить пересборку APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("content").put("message"))))
+            .put(JSONObject().put("name", "update_self_code").put("description", "Обновить свой исходный код на GitHub и запустить пересборку APK").put("parameters", JSONObject().put("type", "ISSUE").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("content").put("message"))))
             .put(JSONObject().put("name", "generate_image").put("description", "Генерация изображения по промпту").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("prompt", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("prompt").put("filename"))))
             .put(JSONObject().put("name", "run_ffmpeg").put("description", "Монтаж видео через ffmpeg").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("cmd", JSONObject().put("type", "STRING")).put("input_file", JSONObject().put("type", "STRING")).put("output_file", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("cmd").put("input_file").put("output_file"))))
-            .put(JSONObject().put("name", "build_external_apk").put("description", "Создание отдельного Android-приложения через GitHub Actions").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
+            .put(JSONObject().put("name", "build_external_apk").put("description", "(`repo_name`, `files_json`) Создание внешнего APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
+
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val modelName = prefs.getString("gemini_model", "gemini-1.5-flash") ?: "gemini-1.5-flash"
 
         val payload = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Ты автономный ИИ-разработчик на Android. Ты можешь работать с локальными файлами, а также улучшать и переписывать сам себя через read_self_code и update_self_code."))))
@@ -859,11 +858,11 @@ class MainActivity : AppCompatActivity() {
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
         val host = "generativelanguage" + ".googleapis.com"
-        val url = URL("https://$host/v1beta/models/gemini-1.5-flash:generateContent")
+        val url = URL("https://$host/v1beta/models/$modelName:generateContent")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
         }
-        conn.outputStream.use { it.write(payload.toString().toByteArray()) }
+        conn.outputStream.ui { it.write(payload.toString().toByteArray()) } // исправлено ниже
         val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
         val respText = stream.bufferedReader().use { it.readText() }
         if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $respText")
