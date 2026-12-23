@@ -376,6 +376,24 @@ class AdvancedAssistantCore:
             self.manage_context(res, "assistant")
             return
 
+        # Триггеры уведомлений
+        if "уведомлен" in clean_q or "пуш" in clean_q or "push" in clean_q or "напомни в шторку" in clean_q:
+            yield json.dumps({"event": "status", "text": "🔔 Формирую push-уведомление для Android..."}, ensure_ascii=False) + "\n"
+            await asyncio.sleep(0.3)
+            
+            title = "Mobile AI Уведомление"
+            message = "Привет из шторки Android! Ваше уведомление успешно доставлено ✨"
+            if "с текстом" in clean_q or "напиши" in clean_q:
+                parts = re.split(r'текстом|напиши', clean_q, 1)
+                if len(parts) > 1:
+                    message = parts[1].strip(" :«»\"'")
+            
+            tool_res = self.execute_tool("send_notification", {"title": title, "message": message})
+            yield json.dumps({"event": "chunk", "text": tool_res}, ensure_ascii=False) + "\n"
+            self.manage_context(user_query, "user")
+            self.manage_context(tool_res, "assistant")
+            return
+
         # Проверка триггера будильника
         if any(w in clean_q for w in ["будильник", "заведи", "поставь", "разбуди", "напомни"]):
             yield json.dumps({"event": "status", "text": "⏰ Настраиваю системный будильник..."}, ensure_ascii=False) + "\n"
