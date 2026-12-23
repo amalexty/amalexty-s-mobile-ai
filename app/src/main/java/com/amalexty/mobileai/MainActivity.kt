@@ -809,6 +809,153 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    
+    private var keyPoolIndex = 0
+    private var lastUserText = ""
+    private var lastUserUri: Uri? = null
+    private var lastUserMime: String? = null
+
+    private fun getApiKeysList(): List<String> {
+        val raw = getSharedPreferences("prefs", MODE_PRIVATE).getString("api_key", "") ?: ""
+        return raw.split(",", "\n", ";").map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
+    private suspend fun callGeminiWithKeyPool(rawKeyOrNull: String? = null): JSONObject {
+        val keys = getApiKeysList().ifEmpty { listOfNotNull(rawKeyOrNull).filter { it.isNotEmpty() } }
+        if (keys.isEmpty()) throw Exception("Не указан Gemini API Key")
+        var lastErr: Exception? = null
+        for (attempt in 0 until maxOf(keys.size * 2, 3)) {
+            val key = keys[(keyPoolIndex + attempt) % keys.size]
+            try {
+                val res = callGeminiFull(key)
+                keyPoolIndex = (keyPoolIndex + attempt + 1) % keys.size
+                return res
+            } catch (e: Exception) {
+                lastErr = e
+                val msg = e.message ?: ""
+                if (msg.contains("429") || msg.contains("503")) {
+                    kotlinx.coroutines.delay(2000)
+                    continue
+                } else throw e
+            }
+        }
+        throw lastErr ?: Exception("Ошибка запроса к Gemini")
+    }
+
+    private fun callGeminiFull(apiKey: String): JSONObject {
+        val decls = JSONArray()
+            .put(JSONObject().put("name", "read_file").put("description", "Прочитать файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
+            .put(JSONObject().put("name", "write_file").put("description", "Записать файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
+            .put(JSONObject().put("name", "list_files").put("description", "Список файлов в папке").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject())))
+            .put(JSONObject().put("name", "search_local_files").put("description", "Поиск по файлам").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("query", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("query"))))
+            .put(JSONObject().put("name", "fetch_webpage").put("description", "Скачать текст страницы").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("url", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("url"))))
+            .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой код").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
+            .put(JSONObject().put("name", "update_self_code").put("description", "Обновить свой код").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("new_content", JSONObject().put("type", "STRING")).put("commit_msg", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("new_content").put("commit_msg"))))
+            .put(JSONObject().put("name", "generate_image").put("description", "Создать изображение").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("prompt", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("prompt").put("filename"))))
+            .put(JSONObject().put("name", "run_ffmpeg").put("description", "Монтаж видео FFmpeg").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("cmd", JSONObject().put("type", "STRING")).put("input_file", JSONObject().put("type", "STRING")).put("output_file", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("cmd").put("input_file").put("output_file"))))
+            .put(JSONObject().put("name", "build_external_apk").put("description", "Собрать новый APK на GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
+            .put(JSONObject().put("name", "run_parallel_agents").put("description", "Запуск параллельных подагентов").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("tasks_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("tasks_json"))))
+
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val modelName = prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
+        val payload = JSONObject().put("contents", history).put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
+        val host = "generativelanguage" + ".googleapis.com"
+        val url = URL("https://$host/v1beta/models/$modelName:generateContent")
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
+        }
+        conn.outputStream.use { it.write(payload.toString().toByteArray()) }
+        val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+        val responseText = stream.bufferedReader().use { it.readText() }
+        if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $responseText")
+        return JSONObject(responseText)
+    }
+
+    private fun sendMessage(text: String, mediaUri: Uri?, mimeType: String?) {
+        if (text.isEmpty() && mediaUri == null) return
+        lastUserText = text; lastUserUri = mediaUri; lastUserMime = mimeType
+        inputEdit.setText("")
+        attachedFileUri = null; attachedMimeType = null
+        try { attachmentBar.visibility = View.GONE } catch (_: Exception) {}
+        appendMessage("Вы", text.ifEmpty { "[Медиафайл]" }, true, mediaUri, mimeType)
+
+        val parts = JSONArray()
+        if (text.isNotEmpty()) parts.put(JSONObject().put("text", text))
+        if (mediaUri != null && mimeType != null) {
+            try {
+                val bytes = contentResolver.openInputStream(mediaUri)?.use { it.readBytes() }
+                if (bytes != null) {
+                    val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    parts.put(JSONObject().put("inlineData", JSONObject().put("mimeType", mimeType).put("data", b64)))
+                }
+            } catch (_: Exception) {}
+        }
+        history.put(JSONObject().put("role", "user").put("parts", parts))
+        saveHistory()
+
+        setSendButtonState(true)
+        currentJob = CoroutineScope(Dispatchers.Main).launch {
+            try {
+                var keepGoing = true
+                while (keepGoing) {
+                    val res = withContext(Dispatchers.IO) { callGeminiWithKeyPool() }
+                    val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
+                    history.put(candidate)
+                    saveHistory()
+                    val rParts = candidate.getJSONArray("parts")
+                    var hasCall = false
+                    for (i in 0 until rParts.length()) {
+                        val p = rParts.getJSONObject(i)
+                        if (p.has("text")) appendMessage("AI", p.getString("text"), false, null, null)
+                        if (p.has("functionCall")) {
+                            hasCall = true
+                            val fc = p.getJSONObject("functionCall")
+                            val fn = fc.getString("name")
+                            val args = fc.optJSONObject("args") ?: JSONObject()
+                            appendMessage("Система", "[Действие: $fn]", false, null, null)
+                            val toolOut = withContext(Dispatchers.IO) {
+                                val k = getApiKeysList().firstOrNull() ?: ""
+                                when (fn) {
+                                    "read_file" -> readFile(args.getString("filename"))
+                                    "write_file" -> writeFile(args.getString("filename"), args.getString("content"))
+                                    "list_files" -> listFiles()
+                                    "search_local_files" -> searchLocalFiles(args.getString("query"))
+                                    "fetch_webpage" -> fetchWebpage(args.getString("url"))
+                                    "read_self_code" -> readSelfCode(args.getString("path"))
+                                    "update_self_code" -> {
+                                        val r = updateSelfCode(args.getString("path"), args.getString("new_content"), args.optString("commit_msg", "Self update"))
+                                        watchBuildAndInstall()
+                                        r
+                                    }
+                                    "generate_image" -> generateImage(args.getString("prompt"), args.getString("filename"), k)
+                                    "run_ffmpeg" -> runFfmpeg(args.getString("cmd"), args.getString("input_file"), args.getString("output_file"))
+                                    "build_external_apk" -> buildExternalApk(args.getString("repo_name"), args.getString("files_json"))
+                                    "run_parallel_agents" -> runParallelAgents(args.getString("tasks_json"))
+                                    else -> "Неизвестный инструмент: $fn"
+                                }
+                            }
+                            history.put(JSONObject().put("role", "function").put("parts", JSONArray().put(
+                                JSONObject().put("functionResponse", JSONObject().put("name", fn).put("response", JSONObject().put("result", toolOut)))
+                            )))
+                            saveHistory()
+                        }
+                    }
+                    keepGoing = hasCall
+                }
+            } catch (_: kotlinx.coroutines.CancellationException) {
+            } catch (e: Exception) {
+                cleanupHistoryOnError()
+                val errBubble = appendMessage("Ошибка", e.message ?: "Сбой сети", false, null, null)
+                (errBubble as? LinearLayout)?.addView(Button(this@MainActivity).apply {
+                    setText("🔄 Повторить")
+                    setOnClickListener { sendMessage(lastUserText, lastUserUri, lastUserMime) }
+                })
+            } finally {
+                setSendButtonState(false)
+            }
+        }
+    }
+
     private fun callGeminiDirect(apiKey: String, customHistory: JSONArray): JSONObject {
         val decls = JSONArray()
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
