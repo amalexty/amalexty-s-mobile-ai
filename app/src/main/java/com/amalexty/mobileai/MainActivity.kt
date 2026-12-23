@@ -1713,6 +1713,10 @@ class MainActivity : AppCompatActivity() {
                 while (attempts < 18) {
                     delay(20000)
                     attempts++
+                    val buildProgress = (attempts * 100 / 18).coerceAtMost(95)
+                    withContext(Dispatchers.Main) {
+                        buildStatusMeter.setText("🟡 Статус: Сборка APK ($buildProgress%)...")
+                    }
                     try {
                         val conn = (ghApi("actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
                             setRequestProperty("Authorization", "Bearer $ghToken")
@@ -1728,7 +1732,7 @@ class MainActivity : AppCompatActivity() {
                             if (status == "completed") {
                                 if (conclusion == "success") {
                                     withContext(Dispatchers.Main) {
-                                        buildStatusMeter.setText("🟡 Статус: Скачивание APK...")
+                                        buildStatusMeter.setText("🟡 Статус: Скачивание APK (0%)...")
                                         buildStatusMeter.setTextColor(0xFFFBBC05.toInt())
                                         (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FBBC05.toInt())
                                     }
@@ -1746,8 +1750,25 @@ class MainActivity : AppCompatActivity() {
                                                     setRequestProperty("Authorization", "Bearer $ghToken")
                                                     setRequestProperty("Accept", "application/octet-stream")
                                                 }
+                                                val totalLen = dlConn.contentLengthLong
                                                 val apkFile = File(cacheDir, "update.apk")
-                                                dlConn.inputStream.use { inp -> apkFile.outputStream().use { inp.copyTo(it) } }
+                                                dlConn.inputStream.use { inp ->
+                                                    apkFile.outputStream().use { out ->
+                                                        var count = 0L
+                                                        val buf = ByteArray(8192)
+                                                        var r: Int
+                                                        while (inp.read(buf).also { r = it } != -1) {
+                                                            out.write(buf, 0, r)
+                                                            count += r
+                                                            if (totalLen > 0) {
+                                                                val pct = (count * 100 / totalLen).toInt().coerceIn(0, 100)
+                                                                withContext(Dispatchers.Main) {
+                                                                    buildStatusMeter.setText("🟡 Скачивание APK: $pct%")
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
 
                                                 val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.provider", apkFile)
                                                 val installIntent = Intent(Intent.ACTION_VIEW).apply {
