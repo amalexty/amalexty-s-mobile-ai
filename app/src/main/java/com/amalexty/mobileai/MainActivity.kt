@@ -758,7 +758,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showModelSelectionDialog(targetView: TextView) {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        var selectedModel = prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+        var routingMode = prefs.getString("model_routing_mode", "auto") ?: "auto"
 
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -766,138 +766,122 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(0xFF1B1B1D.toInt())
         }
 
-        val models = listOf(
-            Triple("gemini-3.8-flash", "⭐ Рекомендуемая • Flash", "Максимальная скорость, стабильность для кода, мультиагентов и рутины."),
-            Triple("gemini-3.5-flash-lite", "⚡ Сверхлегкая • Lite", "Минимальный расход трафика, быстрый отклик и высокие лимиты."),
-            Triple("gemini-3.8-pro", "🧠 Архитектор • Pro", "Глубокий анализ, сложнейшая логика, возможна повышенная нагрузка.")
+        val modes = listOf(
+            Triple("auto", "✨ Автовыбор (Умный роутинг)", "Лид=Pro, Кодер=Flash, QA=Lite с автооткатом при 429/404."),
+            Triple("manual", "🎛 Ручная настройка по ролям", "Самостоятельное назначение моделей для каждого подагента."),
+            Triple("single", "📌 Одна модель для всех", "Принудительный выбор одной конкретной модели.")
         )
 
-        val statusLabels = mutableMapOf<String, TextView>()
-
-        for (m in models) {
+        val modeCards = mutableListOf<LinearLayout>()
+        for (m in modes) {
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(20, 16, 20, 16)
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = 16f
-                    setColor(if (m.first == selectedModel) 0xFF283244.toInt() else 0xFF242528.toInt())
-                    if (m.first == selectedModel) setStroke(3, 0xFF8AB4F8.toInt())
+                    setColor(if (m.first == routingMode) 0xFF283244.toInt() else 0xFF242528.toInt())
+                    if (m.first == routingMode) setStroke(3, 0xFF8AB4F8.toInt())
                 }
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    setMargins(0, 0, 0, 14)
+                    setMargins(0, 0, 0, 10)
                 }
                 isClickable = true
                 isFocusable = true
             }
-
             val tvTitle = TextView(this).apply {
-                setText("${m.second} (${m.first})")
+                setText(m.second)
                 setTextColor(0xFFFFFFFF.toInt())
-                textSize = 14.5f
+                textSize = 14f
                 setTypeface(null, android.graphics.Typeface.BOLD)
             }
             val tvDesc = TextView(this).apply {
                 setText(m.third)
                 setTextColor(0xFFB0B3B8.toInt())
-                textSize = 12f
-                setPadding(0, 4, 0, 4)
-            }
-            val tvStatus = TextView(this).apply {
-                setText("⚪ Статус: Не проверялся")
-                setTextColor(0xFF9AA0A6.toInt())
                 textSize = 11.5f
             }
-            statusLabels[m.first] = tvStatus
-
             card.addView(tvTitle)
             card.addView(tvDesc)
-            card.addView(tvStatus)
-
-            card.setOnClickListener {
-                selectedModel = m.first
-                prefs.edit().putString("gemini_model", selectedModel).apply()
-                targetView.setText("🤖 $selectedModel")
-                Toast.makeText(this, "Выбрана модель: $selectedModel", Toast.LENGTH_SHORT).show()
-            }
-
-            box.addView(card)
+            modeCards.add(card)
         }
 
-        val btnPing = Button(this).apply {
-            setText("🔄 Проверить статус моделей")
-            setTextColor(0xFFFFFFFF.toInt())
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 16f
-                setColor(0xFF33353A.toInt())
-            }
-            setPadding(24, 12, 24, 12)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        }
-        box.addView(btnPing)
-
-        fun runPing() {
-            val key = getApiKeysList().firstOrNull() ?: ""
-            if (key.isEmpty()) {
-                Toast.makeText(this, "API-ключ не настроен", Toast.LENGTH_SHORT).show()
-                return
-            }
-            for (m in models) {
-                statusLabels[m.first]?.setText("⏳ Проверка пинга...")
-                statusLabels[m.first]?.setTextColor(0xFFFBBC05.toInt())
-            }
-            scope.launch(Dispatchers.IO) {
-                for (m in models) {
-                    val mId = m.first
-                    val t0 = System.currentTimeMillis()
-                    try {
-                        val host = "generativelanguage" + ".googleapis.com"
-                        val url = URL("https://$host/v1beta/models/$mId:generateContent")
-                        val conn = (url.openConnection() as HttpURLConnection).apply {
-                            requestMethod = "POST"
-                            setRequestProperty("Content-Type", "application/json")
-                            setRequestProperty("x-goog-api-key", key)
-                            connectTimeout = 6000
-                            readTimeout = 6000
-                            doOutput = true
-                        }
-                        val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", "ping")))))
-                            .put("generationConfig", JSONObject().put("maxOutputTokens", 1))
-                        conn.outputStream.use { it.write(body.toString().toByteArray()) }
-                        val code = conn.responseCode
-                        val pingMs = System.currentTimeMillis() - t0
-                        withContext(Dispatchers.Main) {
-                            if (code in 200..299) {
-                                statusLabels[mId]?.setText("🟢 Доступна (${pingMs} мс)")
-                                statusLabels[mId]?.setTextColor(0xFF34A853.toInt())
-                            } else if (code == 429 || code == 503) {
-                                statusLabels[mId]?.setText("🟡 Перегружена (HTTP $code)")
-                                statusLabels[mId]?.setTextColor(0xFFFBBC05.toInt())
-                            } else {
-                                statusLabels[mId]?.setText("🔴 Недоступна (HTTP $code)")
-                                statusLabels[mId]?.setTextColor(0xFFFF453A.toInt())
-                            }
-                        }
-                    } catch (e: Exception) {
-                        withContext(Dispatchers.Main) {
-                            statusLabels[mId]?.setText("🔴 Ошибка: ${e.message?.take(25)}")
-                            statusLabels[mId]?.setTextColor(0xFFFF453A.toInt())
-                        }
-                    }
-                }
-            }
+        val manualContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (routingMode == "manual") View.VISIBLE else View.GONE
+            setPadding(0, 10, 0, 10)
         }
 
-        btnPing.setOnClickListener { runPing() }
+        val availableModels = arrayOf("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.8-pro")
+
+        fun addRoleSelector(label: String, prefKey: String, defaultModel: String): Spinner {
+            val tv = TextView(this).apply {
+                setText(label)
+                setTextColor(0xFF8AB4F8.toInt())
+                textSize = 12f
+                setPadding(0, 8, 0, 4)
+            }
+            val spinner = Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, availableModels)
+                val currentSaved = prefs.getString(prefKey, defaultModel)
+                val idx = availableModels.indexOf(currentSaved)
+                if (idx >= 0) setSelection(idx)
+            }
+            manualContainer.addView(tv)
+            manualContainer.addView(spinner)
+            return spinner
+        }
+
+        val spLead = addRoleSelector("👑 Тимлид-Архитектор:", "role_model_lead", "gemini-3.8-pro")
+        val spCoder = addRoleSelector("💻 Кодер:", "role_model_coder", "gemini-3.8-flash")
+        val spQa = addRoleSelector("🔍 Ресерчер-QA:", "role_model_qa", "gemini-3.5-flash-lite")
+
+        box.addView(modeCards[0])
+        box.addView(modeCards[1])
+        box.addView(manualContainer)
+        box.addView(modeCards[2])
+
+        modeCards[0].setOnClickListener {
+            routingMode = "auto"
+            prefs.edit().putString("model_routing_mode", routingMode).apply()
+            manualContainer.visibility = View.GONE
+            modeCards[0].background = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = 16f; setColor(0xFF283244.toInt()); setStroke(3, 0xFF8AB4F8.toInt()) }
+            modeCards[1].background = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = 16f; setColor(0xFF242528.toInt()) }
+            modeCards[2].background = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = 16f; setColor(0xFF242528.toInt()) }
+        }
+
+        modeCards[1].setOnClickListener {
+            routingMode = "manual"
+            prefs.edit().putString("model_routing_mode", routingMode).apply()
+            manualContainer.visibility = View.VISIBLE
+            modeCards[0].background = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = 16f; setColor(0xFF242528.toInt()) }
+            modeCards[1].background = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = 16f; setColor(0xFF283244.toInt()); setStroke(3, 0xFF8AB4F8.toInt()) }
+            modeCards[2].background = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = 16f; setColor(0xFF242528.toInt()) }
+        }
+
+        modeCards[2].setOnClickListener {
+            routingMode = "single"
+            prefs.edit().putString("model_routing_mode", routingMode).apply()
+            manualContainer.visibility = View.GONE
+            modeCards[0].background = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = 16f; setColor(0xFF242528.toInt()) }
+            modeCards[1].background = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = 16f; setColor(0xFF242528.toInt()) }
+            modeCards[2].background = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = 16f; setColor(0xFF283244.toInt()); setStroke(3, 0xFF8AB4F8.toInt()) }
+        }
 
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("🤖 Выбор Gemini модели")
+            .setTitle("🤖 Управление моделями и ролями")
             .setView(box)
-            .setPositiveButton("Готово", null)
+            .setPositiveButton("Сохранить") { _, _ ->
+                prefs.edit()
+                    .putString("model_routing_mode", routingMode)
+                    .putString("role_model_lead", spLead.selectedItem.toString())
+                    .putString("role_model_coder", spCoder.selectedItem.toString())
+                    .putString("role_model_qa", spQa.selectedItem.toString())
+                    .apply()
+                targetView.setText("🤖 $routingMode")
+                Toast.makeText(this, "Настройки моделей сохранены", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Отмена", null)
             .show()
-
-        runPing()
     }
 
     private fun showMemoryDialog() {
