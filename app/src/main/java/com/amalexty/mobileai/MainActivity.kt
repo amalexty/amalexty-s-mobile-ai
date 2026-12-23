@@ -161,8 +161,25 @@ class MainActivity : AppCompatActivity() {
             textSize = 12.5f
         }
         updateStatus()
+
+        val trafficMeter = TextView(this).apply {
+            setText("⚡ Трафик: 0 КБ | Модель: Flash-Lite")
+            setTextColor(0xFF8AB4F8.toInt())
+            textSize = 11f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 12f
+                setColor(0x338AB4F8.toInt())
+            }
+            setPadding(12, 4, 12, 4)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, 4, 0, 0)
+            }
+        }
+
         titleContainer.addView(titleLabel)
         titleContainer.addView(statusLabel)
+        titleContainer.addView(trafficMeter)
 
         val btnMenu = Button(this).apply {
             setText("⋮")
