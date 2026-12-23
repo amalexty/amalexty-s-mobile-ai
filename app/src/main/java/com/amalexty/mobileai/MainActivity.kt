@@ -2288,7 +2288,7 @@ class MainActivity : AppCompatActivity() {
         saveHistory()
     }
 
-    private fun callGeminiDirect(apiKey: String, customHistory: JSONArray, customSystemInstruction: String? = null): JSONObject {
+    private fun callGeminiDirect(apiKey: String, customHistory: JSONArray, customSystemInstruction: String? = null, overrideModel: String? = null): JSONObject {
         val decls = JSONArray()
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
             .put(JSONObject().put("name", "write_file").put("description", "Записать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
