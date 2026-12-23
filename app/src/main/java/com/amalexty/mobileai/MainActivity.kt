@@ -1304,7 +1304,9 @@ class MainActivity : AppCompatActivity() {
             setRequestProperty("Accept", "application/vnd.github.raw+json")
         }
         if (conn.responseCode !in 200..299) return "Ошибка чтения: HTTP ${conn.responseCode}"
-        return conn.inputStream.bufferedReader().use { it.readText() }
+        val bytes = conn.inputStream.readBytes()
+        addTraffic(bytes.size.toLong())
+        return String(bytes)
     }
 
     private fun updateSelfCode(path: String, newContent: String, commitMsg: String): String {
