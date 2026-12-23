@@ -1002,7 +1002,7 @@ class MainActivity : AppCompatActivity() {
                 }
             } finally {
                 if (wakeLock.isHeld) {
-                    wakeLock.release()
+                    try { if (wakeLock.isHeld) wakeLock.release() } catch (_: Exception) {}
                 }
             }
         }
