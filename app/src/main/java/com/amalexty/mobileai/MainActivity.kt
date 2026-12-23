@@ -1331,48 +1331,42 @@ class MainActivity : AppCompatActivity() {
         val msgWrapper = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(0, 10, 0, 10)
+                setMargins(0, 6, 0, 6)
             }
             gravity = if (isUser) Gravity.END else Gravity.START
         }
 
         val bubble = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 18, 24, 18)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                width = LinearLayout.LayoutParams.WRAP_CONTENT
-            }
+            setPadding(26, 16, 26, 14)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 if (isUser) {
-                    cornerRadii = floatArrayOf(44f, 44f, 44f, 44f, 12f, 12f, 44f, 44f)
-                    setColor(0xFF242936.toInt())
+                    cornerRadii = floatArrayOf(38f, 38f, 38f, 38f, 10f, 10f, 38f, 38f)
+                    setColor(0xFF2B5278.toInt())
                 } else {
-                    cornerRadii = floatArrayOf(44f, 44f, 44f, 44f, 44f, 44f, 12f, 12f)
-                    setColor(0xFF17181B.toInt())
+                    cornerRadii = floatArrayOf(38f, 38f, 38f, 38f, 38f, 38f, 10f, 10f)
+                    setColor(0xFF182533.toInt())
+                    setStroke(2, 0xFF243447.toInt())
                 }
-            }
-            if (!isUser) {
-                // Тонкая обводка 1dp цвета #26282E
-                val gd = background as GradientDrawable
-                gd.setStroke(2, 0xFF26282E.toInt())
             }
         }
 
         if (text.startsWith("[Действие:")) {
-            // Плашка действия ([Действие: ...]) в стиле пилюли
             bubble.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 50f
-                setColor(0xFF1C1E22.toInt())
+                setColor(0xFF161E27.toInt())
+                setStroke(2, 0xFF2B3A4C.toInt())
             }
             val tv = TextView(this).apply {
                 this.text = text
-                setTextColor(0xFF8AB4F8.toInt())
+                setTextColor(0xFF64B5F6.toInt())
                 textSize = 12.5f
                 setTypeface(null, android.graphics.Typeface.BOLD)
             }
-            bubble.setPadding(24, 12, 24, 12)
+            bubble.setPadding(24, 10, 24, 10)
             bubble.addView(tv)
         } else {
             if (mediaUri != null && mimeType != null) {
@@ -1385,8 +1379,8 @@ class MainActivity : AppCompatActivity() {
                             scaleType = ImageView.ScaleType.FIT_CENTER
                             background = GradientDrawable().apply {
                                 shape = GradientDrawable.RECTANGLE
-                                cornerRadius = 16f
-                                setColor(0xFF161618.toInt())
+                                cornerRadius = 24f
+                                setColor(0xFF121A24.toInt())
                             }
                             clipToOutline = true
                         }
@@ -1412,8 +1406,8 @@ class MainActivity : AppCompatActivity() {
                             gravity = Gravity.CENTER_VERTICAL
                             background = GradientDrawable().apply {
                                 shape = GradientDrawable.RECTANGLE
-                                cornerRadius = 12f
-                                setColor(0xFF333336.toInt())
+                                cornerRadius = 16f
+                                setColor(0xFF223142.toInt())
                             }
                         }
                         val btnPlay = Button(this).apply {
@@ -1454,18 +1448,54 @@ class MainActivity : AppCompatActivity() {
                         @Suppress("DEPRECATION")
                         this.text = android.text.Html.fromHtml(text.replace("\n", "<br>"))
                     }
-                    setTextColor(if (isUser) 0xFFF1F3F4.toInt() else 0xFFE3E3E8.toInt())
+                    setTextColor(0xFFFFFFFF.toInt())
                     textSize = 15.5f
-                    setTextIsSelectable(true)
-                    setOnLongClickListener {
-                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        val clip = android.content.ClipData.newPlainText("Сообщение", text)
-                        clipboard.setPrimaryClip(clip)
-                        Toast.makeText(this@MainActivity, "Текст скопирован в буфер обмена", Toast.LENGTH_SHORT).show()
-                        true
-                    }
+                    setTextIsSelectable(false)
                 }
                 bubble.addView(tv)
+            }
+
+            // Telegram time + status badge
+            val timeCal = java.util.Calendar.getInstance()
+            val timeStr = String.format("%02d:%02d", timeCal.get(java.util.Calendar.HOUR_OF_DAY), timeCal.get(java.util.Calendar.MINUTE))
+            val metaTv = TextView(this).apply {
+                setText(if (isUser) "$timeStr ✓✓" else timeStr)
+                setTextColor(if (isUser) 0xBB7EB4EC.toInt() else 0x8898AABF.toInt())
+                textSize = 11f
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    gravity = Gravity.END
+                    setMargins(0, 4, 0, 0)
+                }
+            }
+            bubble.addView(metaTv)
+        }
+
+        if (isUser && !text.startsWith("[Действие:")) {
+            val showUserMsgOptions = View.OnClickListener {
+                val options = arrayOf("📋 Скопировать", "🔄 Повторить")
+                AlertDialog.Builder(this@MainActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("Сообщение")
+                    .setItems(options) { _, which ->
+                        when (which) {
+                            0 -> {
+                                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                val clip = android.content.ClipData.newPlainText("Сообщение", text)
+                                clipboard.setPrimaryClip(clip)
+                                Toast.makeText(this@MainActivity, "Скопировано в буфер", Toast.LENGTH_SHORT).show()
+                            }
+                            1 -> {
+                                sendMessage(text, null, null)
+                            }
+                        }
+                    }
+                    .show()
+            }
+            bubble.isClickable = true
+            bubble.isFocusable = true
+            bubble.setOnClickListener(showUserMsgOptions)
+            bubble.setOnLongClickListener {
+                showUserMsgOptions.onClick(bubble)
+                true
             }
         }
 
