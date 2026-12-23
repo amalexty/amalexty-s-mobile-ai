@@ -2102,7 +2102,7 @@ class MainActivity : AppCompatActivity() {
         throw lastErr ?: Exception("Исчерпаны все ключи и резервные модели Gemini.")
     }
 
-    private fun callGeminiFull(apiKey: String): JSONObject {
+    private fun callGeminiFull(apiKey: String, overrideModel: String? = null): JSONObject {
         val decls = JSONArray()
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
             .put(JSONObject().put("name", "write_file").put("description", "Записать файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
@@ -2129,7 +2129,7 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "send_notification").put("description", "Отправить системное Push-уведомление Android со звуком и вибро").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("title", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("title").put("message"))))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        val modelName = prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+        val modelName = overrideModel ?: prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
         
         val payload = JSONObject().put("contents", history).put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
@@ -2303,7 +2303,7 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "send_notification").put("description", "Отправить системное Push-уведомление Android").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("title", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("title").put("message"))))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        val modelName = prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+        val modelName = overrideModel ?: prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
 
         val payload = JSONObject()
             .put("contents", customHistory)
