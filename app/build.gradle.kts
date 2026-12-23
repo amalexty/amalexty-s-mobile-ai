@@ -9,20 +9,20 @@ android {
         applicationId = "com.amalexty.mobileai"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = 10
+        versionName = "1.10"
     }
     signingConfigs {
-        create("fixed") {
-            storeFile = file("my-key.jks")
-            storePassword = "123456"
-            keyAlias = "mykey"
-            keyPassword = "123456"
+        create("permanent") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
     buildTypes {
         getByName("debug") {
-            signingConfig = signingConfigs.getByName("fixed")
+            signingConfig = signingConfigs.getByName("permanent")
         }
     }
     compileOptions {

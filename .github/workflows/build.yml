@@ -14,8 +14,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.4'
-      - name: Create Fixed Keystore
-        run: keytool -genkeypair -v -keystore app/my-key.jks -storepass 123456 -alias mykey -keypass 123456 -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Amalexty,O=AI,C=RU"
+      - name: Ensure Permanent Keystore in Repo
+        run: |
+          if [ ! -f app/debug.keystore ]; then
+            keytool -genkeypair -v -keystore app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            git config user.name "github-actions"
+            git config user.email "actions@github.com"
+            git add app/debug.keystore
+            git commit -m "Save permanent debug.keystore [skip ci]"
+            git push
+          fi
       - run: gradle assembleDebug
       - name: Publish Release
         uses: softprops/action-gh-release@v2
