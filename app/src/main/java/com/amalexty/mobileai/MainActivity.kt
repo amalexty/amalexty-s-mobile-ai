@@ -76,7 +76,9 @@ class MainActivity : AppCompatActivity() {
 
 5. Полное владение арсеналом: Всегда используй свои инструменты по назначению: download_image_from_web / generate_image (с показом фото в чате), run_ffmpeg (видеомонтаж), build_external_apk (создание новых Android-приложений), install_latest_apk (установка APK по просьбе «открой апк»), fetch_webpage (интернет-поиск), list_github_repos / delete_github_repo.
 
-6. Честность и самолечение: Если сборка упала или возникла ошибка — проанализируй точный лог (get_latest_build_error), кратко назови причину и сразу исправь код."""
+6. Честность и самолечение: Если сборка упала или возникла ошибка — проанализируй точный лог (get_latest_build_error), кратко назови причину и сразу исправь код.
+
+7. Точечное редактирование: Для мелких и средних правок своего кода всегда используй быстрый инструмент patch_self_code, а полный update_self_code — только при перестройке большей части файла."""
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -158,6 +160,7 @@ class MainActivity : AppCompatActivity() {
                 popup.menu.add("Новый чат")
                 popup.menu.add("Выбрать папку")
                 popup.menu.add("Предпросмотр (Тест)")
+                popup.menu.add("🧠 Память агента")
                 popup.menu.add("Ключи доступа")
                 popup.menu.add("📜 Законы агента")
                 popup.menu.add("Обновить приложение")
@@ -171,6 +174,7 @@ class MainActivity : AppCompatActivity() {
                         }
                         "Выбрать папку" -> { pickFolder.launch(null); true }
                         "Предпросмотр (Тест)" -> { togglePreview(); true }
+                        "🧠 Память агента" -> { showMemoryDialog(); true }
                         "Ключи доступа" -> { showKeysDialog(); true }
                         "📜 Законы агента" -> { showConstitutionDialog(); true }
                         "Обновить приложение" -> { downloadAndInstallUpdate(); true }
@@ -297,6 +301,185 @@ class MainActivity : AppCompatActivity() {
             .setMessage(AGENT_CONSTITUTION)
             .setPositiveButton("Закрыть", null)
             .show()
+    }
+
+    private fun showMemoryDialog() {
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val jsonStr = prefs.getString("long_term_memory", "[]") ?: "[]"
+        val arr = JSONArray(jsonStr)
+        val items = mutableListOf<String>()
+        for (i in 0 until arr.length()) {
+            items.add(arr.getString(i))
+        }
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(36, 24, 36, 24)
+            setBackgroundColor(0xFF1B1B1D.toInt())
+        }
+
+        val listView = ListView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 500)
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_list_item_1, items)
+        }
+
+        val btnClearAll = Button(this).apply {
+            setText("Очистить всю память")
+            setTextColor(0xFFFF453A.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 16f
+                setColor(0xFF2C2C2E.toInt())
+            }
+            setPadding(24, 12, 24, 12)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, 16, 0, 0)
+            }
+        }
+
+        box.addView(listView)
+        box.addView(btnClearAll)
+
+        val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("🧠 Память агента (${items.size} фактов)")
+            .setView(box)
+            .setPositiveButton("Закрыть", null)
+            .create()
+
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val fact = items[position]
+            AlertDialog.Builder(this)
+                .setTitle("Удалить факт?")
+                .setMessage(fact)
+                .setPositiveButton("Удалить") { _, _ ->
+                    forgetMemory(fact)
+                    dialog.dismiss()
+                    showMemoryDialog()
+                }
+                .setNegativeButton("Отмена", null)
+                .show()
+        }
+
+        btnClearAll.setOnClickListener {
+            prefs.edit().putString("long_term_memory", "[]").apply()
+            dialog.dismiss()
+            Toast.makeText(this, "Память очищена", Toast.LENGTH_SHORT).show()
+        }
+
+        dialog.show()
+    }
+
+    private fun getMemoryFacts(): List<String> {
+        try {
+            val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+            val jsonStr = prefs.getString("long_term_memory", "[]") ?: "[]"
+            val arr = JSONArray(jsonStr)
+            val list = mutableListOf<String>()
+            for (i in 0 until arr.length()) {
+                list.add(arr.getString(i))
+            }
+            return list
+        } catch (_: Exception) {
+            return emptyList()
+        }
+    }
+
+    private fun saveMemory(fact: String): String {
+        try {
+            val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+            val jsonStr = prefs.getString("long_term_memory", "[]") ?: "[]"
+            val arr = JSONArray(jsonStr)
+            // Проверяем на дубликаты
+            for (i in 0 until arr.length()) {
+                if (arr.getString(i).equals(fact, ignoreCase = true)) {
+                    return "Факт уже сохранен в памяти."
+                }
+            }
+            arr.put(fact)
+            prefs.edit().putString("long_term_memory", arr.toString()).apply()
+            return "Факт успешно сохранен в долгосрочную память: $fact"
+        } catch (e: Exception) {
+            return "Ошибка сохранения памяти: ${e.message}"
+        }
+    }
+
+    private fun forgetMemory(keyword: String): String {
+        try {
+            val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+            val jsonStr = prefs.getString("long_term_memory", "[]") ?: "[]"
+            val arr = JSONArray(jsonStr)
+            val newArr = JSONArray()
+            var removedCount = 0
+            for (i in 0 until arr.length()) {
+                val item = arr.getString(i)
+                if (item.contains(keyword, ignoreCase = true)) {
+                    removedCount++
+                } else {
+                    newArr.put(item)
+                }
+            }
+            prefs.edit().putString("long_term_memory", newArr.toString()).apply()
+            return if (removedCount > 0) "Удалено фактов из памяти: $removedCount" else "Факты по ключу '$keyword' не найдены."
+        } catch (e: Exception) {
+            return "Ошибка удаления памяти: ${e.message}"
+        }
+    }
+
+    private fun getFullConstitutionWithMemory(): String {
+        val facts = getMemoryFacts()
+        if (facts.isEmpty()) return AGENT_CONSTITUTION
+        val sb = StringBuilder(AGENT_CONSTITUTION)
+        sb.append("\n\nДолгосрочная память (факты о пользователе и проектах):\n")
+        for (f in facts) {
+            sb.append("- ").append(f).append("\n")
+        }
+        return sb.toString()
+    }
+
+    private fun patchSelfCode(path: String, oldSnippet: String, newSnippet: String, commitMsg: String): String {
+        val currentCode = readSelfCode(path)
+        if (currentCode.startsWith("Ошибка")) return currentCode
+        if (!currentCode.contains(oldSnippet)) {
+            return "Ошибка patch_self_code: старый фрагмент (old_snippet) не найден в файле $path"
+        }
+        val patchedCode = currentCode.replace(oldSnippet, newSnippet)
+        return updateSelfCode(path, patchedCode, commitMsg)
+    }
+
+    private fun compressHistoryIfNeeded() {
+        if (history.length() > 16) {
+            val summaryParts = mutableListOf<String>()
+            val remainingHistory = JSONArray()
+            
+            // Собираем текст первых 10 элементов для резюме
+            for (i in 0 until 10) {
+                val item = history.optJSONObject(i) ?: continue
+                val role = item.optString("role", "")
+                val parts = item.optJSONArray("parts")
+                if (parts != null && parts.length() > 0) {
+                    val text = parts.getJSONObject(0).optString("text", "")
+                    if (text.isNotEmpty()) {
+                        summaryParts.add("$role: ${text.take(150)}")
+                    }
+                }
+            }
+            
+            val summaryText = "[Краткое содержание начала диалога:\n" + summaryParts.joinToString("\n") + "\n]"
+            
+            // Добавляем резюме как сообщение от пользователя
+            remainingHistory.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", summaryText))))
+            
+            // Переносим остальные элементы (с 10 по конец)
+            for (i in 10 until history.length()) {
+                remainingHistory.put(history.getJSONObject(i))
+            }
+            
+            while (history.length() > 0) history.remove(0)
+            for (i in 0 until remainingHistory.length()) {
+                history.put(remainingHistory.getJSONObject(i))
+            }
+            saveHistory()
+        }
     }
 
     private fun promptApkInstall(apkFile: File, title: String) {
@@ -924,7 +1107,7 @@ class MainActivity : AppCompatActivity() {
                 async(Dispatchers.IO) {
                     try {
                         val subHistory = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", "Роль: $role\nЗадание: $taskDesc"))))
-                        val workerSystemInstruction = AGENT_CONSTITUTION + "\n\nТвоя текущая роль в параллельном запуске: " + role
+                        val workerSystemInstruction = getFullConstitutionWithMemory() + "\n\nТвоя текущая роль в параллельном запуске: " + role
                         val res = callGeminiDirect(assignedKey, subHistory, workerSystemInstruction)
                         val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
                         val parts = candidate.getJSONArray("parts")
@@ -942,6 +1125,10 @@ class MainActivity : AppCompatActivity() {
                                     "fetch_webpage" -> fetchWebpage(args.getString("url"))
                                     "search_local_files" -> searchLocalFiles(args.getString("query"))
                                     "read_self_code" -> readSelfCode(args.getString("path"))
+                                    "update_self_code" -> updateSelfCode(args.getString("path"), args.getString("new_content"), args.getString("commit_msg"))
+                                    "patch_self_code" -> patchSelfCode(args.getString("path"), args.getString("old_snippet"), args.getString("new_snippet"), args.getString("commit_msg"))
+                                    "save_memory" -> saveMemory(args.getString("fact"))
+                                    "forget_memory" -> forgetMemory(args.getString("keyword"))
                                     "download_image_from_web" -> downloadImageFromWeb(args.getString("query_or_url"), args.getString("filename"))
                                     "install_latest_apk" -> installLatestApk()
                                     else -> "Инструмент недоступен"
@@ -1006,10 +1193,13 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "search_local_files").put("description", "Поиск по файлам").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("query", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("query"))))
             .put(JSONObject().put("name", "fetch_webpage").put("description", "Скачать текст страницы").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("url", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("url"))))
             .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой код").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
-            .put(JSONObject().put("name", "update_self_code").put("description", "Обновить свой код").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("new_content", JSONObject().put("type", "STRING")).put("commit_msg", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("new_content").put("commit_msg"))))
+            .put(JSONObject().put("name", "update_self_code").put("description", "Обновить свой код полностью").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("new_content", JSONObject().put("type", "STRING")).put("commit_msg", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("new_content").put("commit_msg"))))
+            .put(JSONObject().put("name", "patch_self_code").put("description", "Точечное редактирование своего кода (замена old_snippet на new_snippet)").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("old_snippet", JSONObject().put("type", "STRING")).put("new_snippet", JSONObject().put("type", "STRING")).put("commit_msg", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("old_snippet").put("new_snippet").put("commit_msg"))))
+            .put(JSONObject().put("name", "save_memory").put("description", "Запомнить важный факт о пользователе, устройстве или проектах в долгосрочную память").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("fact", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("fact"))))
+            .put(JSONObject().put("name", "forget_memory").put("description", "Удалить устаревший факт из долгосрочной памяти по ключевому слову").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("keyword", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("keyword"))))
             .put(JSONObject().put("name", "generate_image").put("description", "Создать изображение").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("prompt", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("prompt").put("filename"))))
             .put(JSONObject().put("name", "download_image_from_web").put("description", "Скачать или найти изображение в сети по запросу или ссылке").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("query_or_url", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("query_or_url").put("filename"))))
-            .put(JSONObject().put("name", "install_latest_apk").put("description", "Открывает системный установщик для последнего скачанного APK-файла из кэша (используй, когда пользователь просит открыть, запустить или установить скачанный APK)").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject())))
+            .put(JSONObject().put("name", "install_latest_apk").put("description", "Открывает системный установщик для последнего скачанного APK-файла из кэша").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject())))
             .put(JSONObject().put("name", "run_ffmpeg").put("description", "Монтаж видео FFmpeg").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("cmd", JSONObject().put("type", "STRING")).put("input_file", JSONObject().put("type", "STRING")).put("output_file", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("cmd").put("input_file").put("output_file"))))
             .put(JSONObject().put("name", "build_external_apk").put("description", "Собрать новый APK на GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
             .put(JSONObject().put("name", "run_parallel_agents").put("description", "Запуск параллельных подагентов").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("tasks_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("tasks_json"))))
@@ -1019,7 +1209,7 @@ class MainActivity : AppCompatActivity() {
         
         val payload = JSONObject().put("contents", history).put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
-        payload.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", AGENT_CONSTITUTION))))
+        payload.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", getFullConstitutionWithMemory()))))
 
         val host = "generativelanguage" + ".googleapis.com"
         val url = URL("https://$host/v1beta/models/$modelName:generateContent")
@@ -1053,6 +1243,9 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {}
         }
         history.put(JSONObject().put("role", "user").put("parts", parts))
+        
+        // Автоматическое сжатие длинной переписки (>16 элементов)
+        compressHistoryIfNeeded()
         saveHistory()
 
         setSendButtonState(true)
@@ -1063,6 +1256,7 @@ class MainActivity : AppCompatActivity() {
                     val res = withContext(Dispatchers.IO) { callGeminiWithKeyPool() }
                     val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
                     history.put(candidate)
+                    compressHistoryIfNeeded()
                     saveHistory()
                     val rParts = candidate.getJSONArray("parts")
                     var hasCall = false
@@ -1085,6 +1279,9 @@ class MainActivity : AppCompatActivity() {
                                     "fetch_webpage" -> fetchWebpage(args.getString("url"))
                                     "read_self_code" -> readSelfCode(args.getString("path"))
                                     "update_self_code" -> updateSelfCode(args.getString("path"), args.getString("new_content"), args.optString("commit_msg", "Self update"))
+                                    "patch_self_code" -> patchSelfCode(args.getString("path"), args.getString("old_snippet"), args.getString("new_snippet"), args.optString("commit_msg", "Self patch"))
+                                    "save_memory" -> saveMemory(args.getString("fact"))
+                                    "forget_memory" -> forgetMemory(args.getString("keyword"))
                                     "generate_image" -> {
                                         val resGen = generateImage(args.getString("prompt"), args.getString("filename"), k)
                                         val dir = folderUri?.let { DocumentFile.fromTreeUri(this@MainActivity, it) }
@@ -1107,6 +1304,7 @@ class MainActivity : AppCompatActivity() {
                             history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(
                                 JSONObject().put("functionResponse", JSONObject().put("name", fn).put("response", JSONObject().put("result", toolOut)))
                             )))
+                            compressHistoryIfNeeded()
                             saveHistory()
                         }
                     }
@@ -1155,6 +1353,9 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "fetch_webpage").put("description", "Загрузить содержимое веб-страницы").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("url", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("url"))))
             .put(JSONObject().put("name", "search_local_files").put("description", "Поиск файлов по имени или содержимому").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("query", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("query"))))
             .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код с GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
+            .put(JSONObject().put("name", "patch_self_code").put("description", "Точечное редактирование своего кода").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("old_snippet", JSONObject().put("type", "STRING")).put("new_snippet", JSONObject().put("type", "STRING")).put("commit_msg", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("old_snippet").put("new_snippet").put("commit_msg"))))
+            .put(JSONObject().put("name", "save_memory").put("description", "Запомнить важный факт в долгосрочную память").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("fact", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("fact"))))
+            .put(JSONObject().put("name", "forget_memory").put("description", "Удалить факт из долгосрочной памяти").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("keyword", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("keyword"))))
             .put(JSONObject().put("name", "download_image_from_web").put("description", "Скачать или найти изображение в сети").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("query_or_url", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("query_or_url").put("filename"))))
             .put(JSONObject().put("name", "install_latest_apk").put("description", "Открывает системный установщик для последнего скачанного APK-файла").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject())))
 
@@ -1165,7 +1366,7 @@ class MainActivity : AppCompatActivity() {
             .put("contents", customHistory)
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
-        val finalInstruction = customSystemInstruction ?: AGENT_CONSTITUTION
+        val finalInstruction = customSystemInstruction ?: getFullConstitutionWithMemory()
         payload.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", finalInstruction))))
 
         val host = "generativelanguage" + ".googleapis.com"
