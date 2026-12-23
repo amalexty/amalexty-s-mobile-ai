@@ -1485,7 +1485,6 @@ class MainActivity : AppCompatActivity() {
         } else {
             return "Ошибка FFmpeg: ${session.failStackTrace}"
         }
-    }
 
     private fun buildExternalApk(repoName: String, filesJsonStr: String): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
