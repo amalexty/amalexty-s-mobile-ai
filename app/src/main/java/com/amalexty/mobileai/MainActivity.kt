@@ -29,7 +29,6 @@ class MainActivity : AppCompatActivity() {
     private var folderUri: Uri? = null
     private val history = JSONArray()
     
-    // UI элементы в стиле Xiaomi (Dark/Gray) и чат в стиле VK
     private lateinit var messagesContainer: LinearLayout
     private lateinit var scrollView: ScrollView
     private lateinit var inputEdit: EditText
@@ -70,13 +69,11 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         prefs.getString("folder", null)?.let { folderUri = Uri.parse(it) }
 
-        // Главный контейнер в стиле MIUI / Xiaomi Dark Theme (#121212 / #1B1B1D / #242426)
         val root = LinearLayout(this).apply { 
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xFF121212.toInt()) 
         }
         
-        // 1. Стильная шапка Xiaomi (Dark Minimalist)
         val topBar = LinearLayout(this).apply { 
             orientation = LinearLayout.HORIZONTAL
             setPadding(24, 20, 24, 20)
@@ -137,7 +134,6 @@ class MainActivity : AppCompatActivity() {
         topBar.addView(titleContainer)
         topBar.addView(btnMenu)
 
-        // 2. Область сообщений в стиле VK (диалоги)
         messagesContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 20, 20, 20)
@@ -156,7 +152,6 @@ class MainActivity : AppCompatActivity() {
             webViewClient = WebViewClient()
         }
 
-        // 3. Плашка прикрепленного файла (Xiaomi Card Style)
         attachmentLabel = TextView(this).apply {
             setTextColor(0xFF4CD964.toInt())
             setBackgroundColor(0xFF242426.toInt())
@@ -171,7 +166,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 4. Нижняя панель ввода в стиле Xiaomi Dark Theme
         val bottomBar = LinearLayout(this).apply { 
             orientation = LinearLayout.HORIZONTAL
             setPadding(16, 14, 16, 14)
@@ -240,7 +234,6 @@ class MainActivity : AppCompatActivity() {
         root.addView(bottomBar)
         setContentView(root)
 
-        // Приветственное сообщение
         appendMessage("ИИ", "Привет! Я твой AI-помощник в стиле Xiaomi. Отправляй мне текст, фото, видео и аудио, я всё увижу и пойму!", false, null, null)
     }
 
@@ -260,7 +253,6 @@ class MainActivity : AppCompatActivity() {
         statusLabel.text = fName
     }
 
-    // Рендеринг сообщений в стиле ВК (свои справа с серо-голубым/темным акцентом, чужие слева на сером фоне) + поддержка медиа (фото, видео, аудио)
     private fun appendMessage(sender: String, text: String, isUser: Boolean, mediaUri: Uri?, mimeType: String?) {
         val msgWrapper = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -842,12 +834,12 @@ class MainActivity : AppCompatActivity() {
         val decls = JSONArray()
             .put(JSONObject().put("name", "list_files").put("description", "Список файлов в рабочей папке"))
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
-            .put(JSONObject().put("name", "write_file").put("description", "Создать/изменить локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
+            .put(JSONObject().put("name": "write_file").put("description", "Создать/изменить локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
             .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код с GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
-            .put(JSONObject().put("name", "update_self_code").put("description", "Обновить свой исходный код на GitHub и запустить пересборку APK").put("parameters", JSONObject().put("type", "ISSUE").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("content").put("message"))))
+            .put(JSONObject().put("name", "update_self_code").put("description", "Обновить свой исходный код на GitHub и запустить пересборку APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("content").put("message"))))
             .put(JSONObject().put("name", "generate_image").put("description", "Генерация изображения по промпту").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("prompt", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("prompt").put("filename"))))
             .put(JSONObject().put("name", "run_ffmpeg").put("description", "Монтаж видео через ffmpeg").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("cmd", JSONObject().put("type", "STRING")).put("input_file", JSONObject().put("type", "STRING")).put("output_file", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("cmd").put("input_file").put("output_file"))))
-            .put(JSONObject().put("name", "build_external_apk").put("description", "(`repo_name`, `files_json`) Создание внешнего APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
+            .put(JSONObject().put("name", "build_external_apk").put("description", "Создание внешнего APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val modelName = prefs.getString("gemini_model", "gemini-1.5-flash") ?: "gemini-1.5-flash"
@@ -862,7 +854,7 @@ class MainActivity : AppCompatActivity() {
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
         }
-        conn.outputStream.ui { it.write(payload.toString().toByteArray()) } // исправлено ниже
+        conn.outputStream.use { it.write(payload.toString().toByteArray()) }
         val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
         val respText = stream.bufferedReader().use { it.readText() }
         if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $respText")
