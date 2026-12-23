@@ -264,6 +264,9 @@ class MainActivity : AppCompatActivity() {
         root.addView(attachmentLabel)
         root.addView(bottomBar)
         setContentView(root)
+
+        // Автозапуск проверки и установки свежего APK при старте
+        downloadAndInstallUpdate()
     }
 
     private fun createNotificationChannel() {
@@ -796,7 +799,6 @@ class MainActivity : AppCompatActivity() {
             val f = dir.createFile("image/*", filename) ?: return "Ошибка сохранения файла"
             contentResolver.openOutputStream(f.uri)?.use { it.write(bytes) }
 
-            // Показываем картинку прямо в чате
             runOnUiThread {
                 appendMessage("AI", "Картинка: $filename", false, f.uri, "image/*")
             }
