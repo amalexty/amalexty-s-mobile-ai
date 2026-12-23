@@ -750,107 +750,142 @@ class MainActivity : AppCompatActivity() {
         val msgWrapper = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(0, 8, 0, 8)
+                setMargins(0, 10, 0, 10)
             }
             gravity = if (isUser) Gravity.END else Gravity.START
         }
 
         val bubble = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 16, 20, 16)
+            setPadding(24, 18, 24, 18)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 width = LinearLayout.LayoutParams.WRAP_CONTENT
             }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 20f
-                setColor(if (isUser) 0xFF2C2C2E.toInt() else 0xFF1E1E20.toInt())
-            }
-        }
-
-        if (mediaUri != null && mimeType != null) {
-            if (mediaUri.toString().isNotEmpty()) {
-                if (mimeType.startsWith("image")) {
-                    val imgView = ImageView(this).apply {
-                        layoutParams = LinearLayout.LayoutParams(600, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 8) }
-                        adjustViewBounds = true
-                        setImageURI(mediaUri)
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        background = GradientDrawable().apply {
-                            shape = GradientDrawable.RECTANGLE
-                            cornerRadius = 16f
-                            setColor(0xFF161618.toInt())
-                        }
-                        clipToOutline = true
-                    }
-                    bubble.addView(imgView)
-                } else if (mimeType.startsWith("video")) {
-                    val videoView = VideoView(this).apply {
-                        layoutParams = LinearLayout.LayoutParams(500, 350).apply { setMargins(0, 0, 0, 8) }
-                        setVideoURI(mediaUri)
-                        setOnPreparedListener { mp -> mp.setLooping(true); start() }
-                    }
-                    bubble.addView(videoView)
-                    val hint = TextView(this).apply {
-                        setText("▶ Видеозапись (нажмите для воспроизведения)")
-                        setTextColor(0xFFAAAAAA.toInt())
-                        textSize = 11f
-                        setOnClickListener { videoView.start() }
-                    }
-                    bubble.addView(hint)
-                } else if (mimeType.startsWith("audio")) {
-                    val audioCard = LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        setPadding(12, 12, 12, 12)
-                        gravity = Gravity.CENTER_VERTICAL
-                        background = GradientDrawable().apply {
-                            shape = GradientDrawable.RECTANGLE
-                            cornerRadius = 12f
-                            setColor(0xFF333336.toInt())
-                        }
-                    }
-                    val btnPlay = Button(this).apply {
-                        setText("▶")
-                        textSize = 14f
-                        setTextColor(0xFFFFFFFF.toInt())
-                        layoutParams = LinearLayout.LayoutParams(80, 80)
-                        setBackgroundColor(Color.TRANSPARENT)
-                        setOnClickListener {
-                            try {
-                                val mp = MediaPlayer.create(this@MainActivity, mediaUri)
-                                mp.start()
-                                mp.setOnCompletionListener { it.release() }
-                            } catch (_: Exception) {}
-                        }
-                    }
-                    val audioName = TextView(this).apply {
-                        setText("🎵 Аудиозапись")
-                        setTextColor(0xFFFFFFFF.toInt())
-                        textSize = 13f
-                        setPadding(12, 0, 0, 0)
-                    }
-                    audioCard.addView(btnPlay)
-                    audioCard.addView(audioName)
-                    bubble.addView(audioCard)
+                if (isUser) {
+                    cornerRadii = floatArrayOf(44f, 44f, 44f, 44f, 12f, 12f, 44f, 44f)
+                    setColor(0xFF242936.toInt())
+                } else {
+                    cornerRadii = floatArrayOf(44f, 44f, 44f, 44f, 44f, 44f, 12f, 12f)
+                    setColor(0xFF17181B.toInt())
                 }
             }
+            if (!isUser) {
+                // Тонкая обводка 1dp цвета #26282E
+                val gd = background as GradientDrawable
+                gd.setStroke(2, 0xFF26282E.toInt())
+            }
         }
 
-        if (text.isNotEmpty()) {
+        if (text.startsWith("[Действие:")) {
+            // Плашка действия ([Действие: ...]) в стиле пилюли
+            bubble.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 50f
+                setColor(0xFF1C1E22.toInt())
+            }
             val tv = TextView(this).apply {
                 this.text = text
-                setTextColor(0xFFEEEEEE.toInt())
-                textSize = 15f
-                setTextIsSelectable(true)
-                setOnLongClickListener {
-                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    val clip = android.content.ClipData.newPlainText("Сообщение", text)
-                    clipboard.setPrimaryClip(clip)
-                    Toast.makeText(this@MainActivity, "Текст скопирован в буфер обмена", Toast.LENGTH_SHORT).show()
-                    true
+                setTextColor(0xFF8AB4F8.toInt())
+                textSize = 12.5f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            }
+            bubble.setPadding(24, 12, 24, 12)
+            bubble.addView(tv)
+        } else {
+            if (mediaUri != null && mimeType != null) {
+                if (mediaUri.toString().isNotEmpty()) {
+                    if (mimeType.startsWith("image")) {
+                        val imgView = ImageView(this).apply {
+                            layoutParams = LinearLayout.LayoutParams(600, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 8) }
+                            adjustViewBounds = true
+                            setImageURI(mediaUri)
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                            background = GradientDrawable().apply {
+                                shape = GradientDrawable.RECTANGLE
+                                cornerRadius = 16f
+                                setColor(0xFF161618.toInt())
+                            }
+                            clipToOutline = true
+                        }
+                        bubble.addView(imgView)
+                    } else if (mimeType.startsWith("video")) {
+                        val videoView = VideoView(this).apply {
+                            layoutParams = LinearLayout.LayoutParams(500, 350).apply { setMargins(0, 0, 0, 8) }
+                            setVideoURI(mediaUri)
+                            setOnPreparedListener { mp -> mp.setLooping(true); start() }
+                        }
+                        bubble.addView(videoView)
+                        val hint = TextView(this).apply {
+                            setText("▶ Видеозапись (нажмите для воспроизведения)")
+                            setTextColor(0xFFAAAAAA.toInt())
+                            textSize = 11f
+                            setOnClickListener { videoView.start() }
+                        }
+                        bubble.addView(hint)
+                    } else if (mimeType.startsWith("audio")) {
+                        val audioCard = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            setPadding(12, 12, 12, 12)
+                            gravity = Gravity.CENTER_VERTICAL
+                            background = GradientDrawable().apply {
+                                shape = GradientDrawable.RECTANGLE
+                                cornerRadius = 12f
+                                setColor(0xFF333336.toInt())
+                            }
+                        }
+                        val btnPlay = Button(this).apply {
+                            setText("▶")
+                            textSize = 14f
+                            setTextColor(0xFFFFFFFF.toInt())
+                            layoutParams = LinearLayout.LayoutParams(80, 80)
+                            setBackgroundColor(Color.TRANSPARENT)
+                            setOnClickListener {
+                                try {
+                                    val mp = MediaPlayer.create(this@MainActivity, mediaUri)
+                                    mp.start()
+                                    mp.setOnCompletionListener { it.release() }
+                                } catch (_: Exception) {}
+                            }
+                        }
+                        val audioName = TextView(this).apply {
+                            setText("🎵 Аудиозапись")
+                            setTextColor(0xFFFFFFFF.toInt())
+                            textSize = 13f
+                            setPadding(12, 0, 0, 0)
+                        }
+                        audioCard.addView(btnPlay)
+                        audioCard.addView(audioName)
+                        bubble.addView(audioCard)
+                    }
                 }
             }
-            bubble.addView(tv)
+
+            if (text.isNotEmpty()) {
+                val tv = TextView(this).apply {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        this.text = android.text.Html.fromHtml(
+                            text.replace("\n", "<br>"), 
+                            android.text.Html.FROM_HTML_MODE_COMPACT
+                        )
+                    } else {
+                        @Suppress("DEPRECATION")
+                        this.text = android.text.Html.fromHtml(text.replace("\n", "<br>"))
+                    }
+                    setTextColor(if (isUser) 0xFFF1F3F4.toInt() else 0xFFE3E3E8.toInt())
+                    textSize = 15.5f
+                    setTextIsSelectable(true)
+                    setOnLongClickListener {
+                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        val clip = android.content.ClipData.newPlainText("Сообщение", text)
+                        clipboard.setPrimaryClip(clip)
+                        Toast.makeText(this@MainActivity, "Текст скопирован в буфер обмена", Toast.LENGTH_SHORT).show()
+                        true
+                    }
+                }
+                bubble.addView(tv)
+            }
         }
 
         msgWrapper.addView(bubble)
