@@ -177,9 +177,25 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        buildStatusMeter = TextView(this).apply {
+            setText("🟢 Статус: Готов к работе")
+            setTextColor(0xFF34A853.toInt())
+            textSize = 11f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 12f
+                setColor(0x3334A853.toInt())
+            }
+            setPadding(12, 4, 12, 4)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, 4, 0, 0)
+            }
+        }
+
         titleContainer.addView(titleLabel)
         titleContainer.addView(statusLabel)
         titleContainer.addView(trafficMeter)
+        titleContainer.addView(buildStatusMeter)
 
         val btnMenu = Button(this).apply {
             setText("⋮")
