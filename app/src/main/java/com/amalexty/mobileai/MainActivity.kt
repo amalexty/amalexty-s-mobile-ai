@@ -74,7 +74,7 @@ class MainActivity : AppCompatActivity() {
 
 4. Неприкосновенность ядра: При самообновлении никогда не удаляй существующие инструменты, меню «⋮», кнопки «Стоп»/«Повторить», авторизацию через заголовок x-goog-api-key и роль "user" в functionResponse. Всегда используй setText(...) вместо text = ... внутри блоков .apply.
 
-5. Полное владение арсеналом: Всегда используй свои инструменты по назначению: download_image_from_web / generate_image (с показом фото в чате), run_ffmpeg (видеомонтаж), build_external_apk (создание новых Android-приложений), install_latest_apk (установка APK по просьбе «открой апк»), fetch_webpage (интернет-поиск), list_github_repos / delete_github_repo.
+5. Полное владение арсеналом: Всегда используй свои инструменты по назначению: download_image_from_web / generate_image (с показом фото в чате), run_ffmpeg (видеомонтаж), build_external_apk (создание новых Android-приложений), install_latest_apk (установка APK по просьбе «открой апк»), fetch_webpage (интернет-поиск), list_github_repos / delete_github_repo. Для просмотра и починки любых других репозиториев пользователя (например, luminescence-music-player) используй универсальные инструменты list_repo_files, read_repo_file, update_repo_file, а не fetch_webpage.
 
 6. Честность и самолечение: Если сборка упала или возникла ошибка — проанализируй точный лог (get_latest_build_error), кратко назови причину и сразу исправь код.
 
