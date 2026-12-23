@@ -77,7 +77,7 @@ class MainActivity : AppCompatActivity() {
         val topBar = LinearLayout(this).apply { 
             orientation = LinearLayout.HORIZONTAL
             setPadding(24, 20, 24, 20)
-            setBackgroundColor(0xFF1B1B1D.toInt())
+            setBackgroundColor(0xFF161618.toInt())
             gravity = Gravity.CENTER_VERTICAL
         }
 
@@ -155,7 +155,7 @@ class MainActivity : AppCompatActivity() {
         attachmentLabel = TextView(this).apply {
             setTextColor(0xFF4CD964.toInt())
             setBackgroundColor(0xFF242426.toInt())
-            setPadding(24, 12, 24, 12)
+            setPadding(24, 16, 24, 16)
             textSize = 13f
             visibility = View.GONE
             setOnClickListener {
@@ -169,13 +169,13 @@ class MainActivity : AppCompatActivity() {
         val bottomBar = LinearLayout(this).apply { 
             orientation = LinearLayout.HORIZONTAL
             setPadding(16, 14, 16, 14)
-            setBackgroundColor(0xFF1B1B1D.toInt())
+            setBackgroundColor(0xFF161618.toInt())
             gravity = Gravity.CENTER_VERTICAL 
         }
 
         val btnAttach = Button(this).apply {
             setText("📎")
-            textSize = 18f
+            textSize = 20f
             setTextColor(0xFFFFFFFF.toInt())
             setBackgroundColor(Color.TRANSPARENT)
             layoutParams = LinearLayout.LayoutParams(110, 110)
@@ -277,61 +277,63 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (mediaUri != null && mimeType != null) {
-            if (mimeType.startsWith("image")) {
-                val imgView = ImageView(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(500, 500).apply { setMargins(0, 0, 0, 8) }
-                    setImageURI(mediaUri)
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                }
-                bubble.addView(imgView)
-            } else if (mimeType.startsWith("video")) {
-                val videoView = VideoView(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(500, 350).apply { setMargins(0, 0, 0, 8) }
-                    setVideoURI(mediaUri)
-                    setOnPreparedListener { mp -> mp.setLooping(true); start() }
-                }
-                bubble.addView(videoView)
-                val hint = TextView(this).apply {
-                    setText("▶ Видеозапись (нажмите для воспроизведения)")
-                    setTextColor(0xFFAAAAAA.toInt())
-                    textSize = 11f
-                    setOnClickListener { videoView.start() }
-                }
-                bubble.addView(hint)
-            } else if (mimeType.startsWith("audio")) {
-                val audioCard = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    setPadding(12, 12, 12, 12)
-                    gravity = Gravity.CENTER_VERTICAL
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = 12f
-                        setColor(0xFF333336.toInt())
+            if (mediaUri.toString().isNotEmpty()) {
+                if (mimeType.startsWith("image")) {
+                    val imgView = ImageView(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(500, 500).apply { setMargins(0, 0, 0, 8) }
+                        setImageURI(mediaUri)
+                        scaleType = ImageView.ScaleType.CENTER_CROP
                     }
-                }
-                val btnPlay = Button(this).apply {
-                    setText("▶")
-                    textSize = 14f
-                    setTextColor(0xFFFFFFFF.toInt())
-                    layoutParams = LinearLayout.LayoutParams(80, 80)
-                    setBackgroundColor(Color.TRANSPARENT)
-                    setOnClickListener {
-                        try {
-                            val mp = MediaPlayer.create(this@MainActivity, mediaUri)
-                            mp.start()
-                            mp.setOnCompletionListener { it.release() }
-                        } catch (_: Exception) {}
+                    bubble.addView(imgView)
+                } else if (mimeType.startsWith("video")) {
+                    val videoView = VideoView(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(500, 350).apply { setMargins(0, 0, 0, 8) }
+                        setVideoURI(mediaUri)
+                        setOnPreparedListener { mp -> mp.setLooping(true); start() }
                     }
+                    bubble.addView(videoView)
+                    val hint = TextView(this).apply {
+                        setText("▶ Видеозапись (нажмите для воспроизведения)")
+                        setTextColor(0xFFAAAAAA.toInt())
+                        textSize = 11f
+                        setOnClickListener { videoView.start() }
+                    }
+                    bubble.addView(hint)
+                } else if (mimeType.startsWith("audio")) {
+                    val audioCard = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        setPadding(12, 12, 12, 12)
+                        gravity = Gravity.CENTER_VERTICAL
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = 12f
+                            setColor(0xFF333336.toInt())
+                        }
+                    }
+                    val btnPlay = Button(this).apply {
+                        setText("▶")
+                        textSize = 14f
+                        setTextColor(0xFFFFFFFF.toInt())
+                        layoutParams = LinearLayout.LayoutParams(80, 80)
+                        setBackgroundColor(Color.TRANSPARENT)
+                        setOnClickListener {
+                            try {
+                                val mp = MediaPlayer.create(this@MainActivity, mediaUri)
+                                mp.start()
+                                mp.setOnCompletionListener { it.release() }
+                            } catch (_: Exception) {}
+                        }
+                    }
+                    val audioName = TextView(this).apply {
+                        setText("🎵 Аудиозапись")
+                        setTextColor(0xFFFFFFFF.toInt())
+                        textSize = 13f
+                        setPadding(12, 0, 0, 0)
+                    }
+                    audioCard.addView(btnPlay)
+                    audioCard.addView(audioName)
+                    bubble.addView(audioCard)
                 }
-                val audioName = TextView(this).apply {
-                    setText("🎵 Аудиозапись")
-                    setTextColor(0xFFFFFFFF.toInt())
-                    textSize = 13f
-                    setPadding(12, 0, 0, 0)
-                }
-                audioCard.addView(btnPlay)
-                audioCard.addView(audioName)
-                bubble.addView(audioCard)
             }
         }
 
@@ -918,11 +920,11 @@ class MainActivity : AppCompatActivity() {
         val host = "generativelanguage" + ".googleapis.com"
         val url = URL("https://$host/v1beta/models/$modelName:generateContent")
         val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
+            requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput =ть true
         }
         conn.outputStream.use { it.write(payload.toString().toByteArray()) }
         val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-        val responseText = stream.bufferedReader().use { it.readText() }
+        val responseText = stream.bufferedReader().use { it.readText() -> it.readText() }
         if (conn.responseCode !in 200..299) throwException(Exception("HTTP ${conn.responseCode}: $responseText"))
         return JSONObject(responseText)
     }
