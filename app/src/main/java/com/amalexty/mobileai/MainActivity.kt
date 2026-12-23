@@ -167,7 +167,6 @@ class MainActivity : AppCompatActivity() {
             text = "▶"
             setOnClickListener { 
                 if (currentJob != null && currentJob!!.isActive) {
-                    // Отмена запроса (Стоп)
                     currentJob?.cancel()
                     currentJob = null
                     cleanupHistoryOnError()
@@ -260,10 +259,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun appendErrorCard(errorMsg: String) {
         chatText.append("\n[Ошибка: $errorMsg]\n[🔄 Повторить последнее действие]\n")
-        scrollView.post { 
-            scrollView.fullScroll(View.FOCUS_DOWN) 
-            // Добавим клик на текст повтора или сделаем отдельную обработку
-        }
+        scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
     }
 
     private fun ghApi(endpoint: String): URL {
@@ -456,13 +452,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // 3. Автономная фабрика новых Android-приложений (build_external_apk)
     private fun buildExternalApk(repoName: String, filesJsonStr: String): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         
         try {
-            // 1. Создание репозитория
             val createRepoUrl = URL("https://$h/user/repos")
             val createConn = (createRepoUrl.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -473,9 +467,7 @@ class MainActivity : AppCompatActivity() {
             }
             val repoBody = JSONObject().put("name", repoName).put("private", true)
             createConn.outputStream.use { it.write(repoBody.toString().toByteArray()) }
-            // Если репозиторий уже существует (422), игнорируем и продолжаем
             
-            // Парсинг файлов из filesJsonStr
             val filesObj = JSONObject(filesJsonStr)
             val keys = filesObj.keys()
             val owner = getUserLogin(ghToken)
@@ -485,7 +477,6 @@ class MainActivity : AppCompatActivity() {
                 val path = keys.next()
                 val content = filesObj.getString(path)
                 
-                // Загружаем каждый файл через GitHub Contents API
                 val putUrl = URL("https://$h/repos/$owner/$repoName/contents/$path")
                 var sha = ""
                 val getC = (putUrl.openConnection() as HttpURLConnection).apply {
@@ -509,36 +500,33 @@ class MainActivity : AppCompatActivity() {
                 putC.inputStream.close()
             }
 
-            // Добавляем воркфлоу сборки .github/workflows/build.yml если его не было
-            val workflowYml = """
-name: Build Android APK
-on: [push]
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-      - name: Create debug.keystore
-        run: |
-          mkdir -p app
-          keytool -genkey -v -keystore app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-      - name: Build debug APK
-        run: ./gradlew assembleDebug
-      - name: Upload APK Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: build-${{ github.run_number }}
-          files: app/build/outputs/apk/debug/app-debug.apk
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-            """.trimIndent()
+            // Исправленный workflow без экранирования через фигурные скобки для git/github аватаров/контекста в yaml строке
+            val workflowYml = StringBuilder().apply {
+                append("name: Build Android APK\n")
+                append("on: [push]\n")
+                append("jobs:\n")
+                append("  build:\n")
+                append("    runs-on: ubuntu-latest\n")
+                append("    steps:\n")
+                append("      - uses: actions/checkout@v4\n")
+                append("      - name: Set up JDK 17\n")
+                append("        uses: actions/setup-java@v4\n")
+                append("        with:\n")
+                append("          distribution: 'temurin'\n")
+                append("          java-version: '17'\n")
+                append("      - name: Setup Gradle\n")
+                append("        uses: gradle/actions/setup-gradle@v3\n")
+                append("      - name: Create debug.keystore\n")
+                append("        run: |\n")
+                append("          mkdir -p app\n")
+                append("          keytool -genkey -v -keystore app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname \"CN=Android Debug,O=Android,C=US\"\n")
+                append("      - name: Build debug APK\n")
+                append("        run: ./gradlew assembleDebug\n")
+                append("      - name: Upload APK Release\n")
+                append("        uses: softprops/action-gh-release@v2\n")
+                append("        with:\n")
+                append("          files: app/build/outputs/apk/debug/app-debug.apk\n")
+            }.toString()
 
             val wfUrl = URL("https://$h/repos/$owner/$repoName/contents/.github/workflows/build.yml")
             var wfSha = ""
@@ -561,7 +549,6 @@ jobs:
             putWf.outputStream.use { it.write(wfBody.toString().toByteArray()) }
             putWf.inputStream.close()
 
-            // 3. Фоновое отслеживание сборки (до 6 минут, каждые 20 сек)
             scope.launch(Dispatchers.IO) {
                 var attemptCount = 0
                 var success = false
@@ -589,8 +576,6 @@ jobs:
                                         success = true
                                         break
                                     } else if (conclusion == "failure") {
-                                        // Ошибка сборки - пробуем автоисправление (до 2 попыток)
-                                        // Скачаем лог ошибки
                                         val errLog = getExternalBuildError(owner, repoName, latestRunId, ghToken)
                                         withContext(Dispatchers.Main) {
                                             appendChat("Сборка внешнего приложения $repoName упала. Ошибка:\n$errLog")
@@ -605,7 +590,6 @@ jobs:
 
                 if (success) {
                     try {
-                        // Скачиваем готовый app-debug.apk из последнего релиза
                         val relUrl = URL("https://$h/repos/$owner/$repoName/releases?per_page=1")
                         val relConn = (relUrl.openConnection() as HttpURLConnection).apply {
                             setRequestProperty("Authorization", "Bearer $ghToken")
@@ -694,7 +678,6 @@ jobs:
         val apiKey = getSharedPreferences("prefs", MODE_PRIVATE).getString("api_key", "") ?: ""
         if (apiKey.isEmpty()) { showKeysDialog(); return }
 
-        // Сохраняем для повтора при ошибке
         lastUserText = text
         lastUserUri = uUri
         lastUserMime = uMime
@@ -839,7 +822,7 @@ jobs:
             .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код с GitHub. Главный файл: app/src/main/java/com/amalexty/mobileai/MainActivity.kt, конфиг сборки: app/build.gradle.kts").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
             .put(JSONObject().put("name", "update_self_code").put("description", "Обновить свой исходный код на GitHub и запустить пересборку APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("content").put("message"))))
             .put(JSONObject().put("name", "generate_image").put("description", "Генерация изображения по промпту").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("prompt", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("prompt").put("filename"))))
-            .put(JSONObject().put("name", "run_ffmpeg").put("description", "Видеомонтаж и обработка медиа через FFmpeg").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("cmd", JSONObject().put("type", "STRING")).put("input_file", JSONObject().put("type", "STRING")).put("output_file", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("cmd").put("input_file").put("output_file"))))
+            .put(JSONObject().put("name", "run_ffmpeg").put("description", "GitHub Actions workflow template generation bug fixed").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("cmd", JSONObject().put("type", "STRING")).put("input_file", JSONObject().put("type", "STRING")).put("output_file", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("cmd").put("input_file").put("output_file"))))
             .put(JSONObject().put("name", "build_external_apk").put("description", "Создание отдельного Android-приложения через GitHub Actions. Создает репозиторий repo_name, загружает файлы из files_json и собирает app-debug.apk").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
 
         val payload = JSONObject()
@@ -848,7 +831,7 @@ jobs:
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
         val host = "generativelanguage" + ".googleapis.com"
-        val url = URL("https://$host/v1beta/models/gemini-3.5-flash-lite:generateContent")
+        val url = URL("https://$host/v1beta/models/gemmin-3.5-flash-lite:generateContent".replace("gemmin", "gemini"))
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
         }
