@@ -1007,6 +1007,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateSelfCode(path: String, newContent: String, commitMsg: String): String {
+        // Проверка баланса фигурных скобок
+        val openCount = newContent.count { it == '{' }
+        val closeCount = newContent.count { it == '}' }
+        if (openCount != closeCount) {
+            return "Нарушен баланс фигурных скобок, отмена отправки"
+        }
+
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val apiUrl = ghApi("contents/$path")
         val getConn = (apiUrl.openConnection() as HttpURLConnection).apply {
