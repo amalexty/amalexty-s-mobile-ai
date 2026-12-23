@@ -59,17 +59,6 @@ class MainActivity : AppCompatActivity() {
     private var currentJob: Job? = null
 
     private var keyIndex = 0
-    private var currentMode = "chat" // chat, code, multiagent, media
-    private lateinit var modePopupCard: LinearLayout
-    private lateinit var modePopupText: TextView
-    private val modeHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val hidePopupRunnable = Runnable {
-        if (::modePopupCard.isInitialized) {
-            modePopupCard.animate().alpha(0f).setDuration(300).withEndAction {
-                modePopupCard.visibility = View.GONE
-            }.start()
-        }
-    }
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -98,7 +87,6 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         prefs.getString("folder", null)?.let { folderUri = Uri.parse(it) }
-        currentMode = prefs.getString("current_mode", "chat") ?: "chat"
 
         createNotificationChannel()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -204,97 +192,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Всплывающая карточка с описанием режима
-        modePopupCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(24, 16, 24, 16)
-            visibility = View.GONE
-            alpha = 0f
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 28f // 14dp radius approximately in pixels/scale or dp units
-                setColor(0xFF282A2C.toInt())
-                setStroke(1, 0xFF3A3C3E.toInt())
-            }
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(16, 0, 16, 8)
-            }
-        }
-        modePopupText = TextView(this).apply {
-            setTextColor(0xFFE0E0E0.toInt())
-            textSize = 13f
-        }
-        modePopupCard.addView(modePopupText)
-
-        // Панель режимов работы над строкой ввода (капсула #1E1F20)
-        val modeBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(8, 8, 8, 8)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 32f
-                setColor(0xFF1E1F20.toInt())
-            }
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(16, 4, 16, 8)
-            }
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        val modes = listOf(
-            Triple("chat", "💬 Чат", "Быстрые ответы, поиск в интернете и работа с заметками"),
-            Triple("code", "💻 Код", "Разработка приложений, правка своего кода и сборка APK"),
-            Triple("multiagent", "⚡ Мультиагент", "Параллельный запуск команды подагентов на нескольких ключах"),
-            Triple("media", "🎬 Медиа", "Генерация изображений и видеомонтаж через FFmpeg")
-        )
-
-        val modeButtons = mutableMapOf<String, TextView>()
-
-        fun selectMode(id: String, desc: String, view: View) {
-            currentMode = id
-            getSharedPreferences("prefs", MODE_PRIVATE).edit().putString("current_mode", id).apply()
-            
-            modeButtons.forEach { (k, btn) ->
-                val bg = btn.background as? GradientDrawable
-                if (k == id) {
-                    bg?.setColor(0xFF3A3C3E.toInt())
-                    btn.setTextColor(0xFFFFFFFF.toInt())
-                } else {
-                    bg?.setColor(Color.TRANSPARENT)
-                    btn.setTextColor(0xFF9E9E9E.toInt())
-                }
-            }
-
-            modeHandler.removeCallbacks(hidePopupRunnable)
-            modePopupText.text = desc
-            modePopupCard.visibility = View.VISIBLE
-            modePopupCard.animate().alpha(1f).setDuration(200).start()
-            modeHandler.postDelayed(hidePopupRunnable, 2500)
-        }
-
-        for ((id, title, desc) in modes) {
-            val tab = TextView(this).apply {
-                text = title
-                textSize = 12f
-                gravity = Gravity.CENTER
-                setPadding(12, 12, 12, 12)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    setMargins(2, 0, 2, 0)
-                }
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = 24f
-                    setColor(if (currentMode == id) 0xFF3A3C3E.toInt() else Color.TRANSPARENT)
-                }
-                setTextColor(if (currentMode == id) 0xFFFFFFFF.toInt() else 0xFF9E9E9E.toInt())
-                setOnClickListener {
-                    selectMode(id, desc, it)
-                }
-            }
-            modeButtons[id] = tab
-            modeBar.addView(tab)
-        }
-
         val bottomBar = LinearLayout(this).apply { 
             orientation = LinearLayout.HORIZONTAL
             setPadding(16, 14, 16, 14)
@@ -340,8 +237,6 @@ class MainActivity : AppCompatActivity() {
             }
             layoutParams = LinearLayout.LayoutParams(110, 110)
             setOnClickListener { 
-                modeHandler.removeCallbacks(hidePopupRunnable)
-                modePopupCard.visibility = View.GONE
                 val job = currentJob
                 if (job != null && job.isActive) {
                     job.cancel()
@@ -363,12 +258,10 @@ class MainActivity : AppCompatActivity() {
         root.addView(scrollView)
         root.addView(webView)
         root.addView(attachmentLabel)
-        root.addView(modePopupCard)
-        root.addView(modeBar)
         root.addView(bottomBar)
         setContentView(root)
 
-        appendMessage("ИИ", "⚡ Turbo-режим активирован!", false, null, null)
+        appendMessage("ИИ", "⚡ Универсальный суперагент активирован!", false, null, null)
     }
 
     private fun createNotificationChannel() {
@@ -660,7 +553,7 @@ class MainActivity : AppCompatActivity() {
 
             var attempts = 0
             var repairCount = 0
-            while (attempts < 18) { // 18 попыток * 20 сек = 6 минут
+            while (attempts < 18) {
                 delay(20000)
                 attempts++
                 try {
@@ -677,7 +570,6 @@ class MainActivity : AppCompatActivity() {
                         
                         if (status == "completed") {
                             if (conclusion == "success") {
-                                // Скачиваем APK из релиза
                                 try {
                                     val relConn = (ghApi("releases?per_page=1").openConnection() as HttpURLConnection).apply {
                                         setRequestProperty("Authorization", "Bearer $ghToken")
@@ -726,14 +618,12 @@ class MainActivity : AppCompatActivity() {
                                 } catch (_: Exception) {}
                                 break
                             } else {
-                                // Ошибка сборки -> авторемонт если < 3
                                 val errLog = getLatestBuildError("amalexty-s-mobile-ai")
                                 if (repairCount < 3) {
                                     repairCount++
                                     withContext(Dispatchers.Main) {
                                         appendMessage("Система", "[Авторемонт: обнаружена ошибка компиляции, исправляю...]\n$errLog", false, null, null)
                                     }
-                                    // Пытаемся починить через вызов Gemini
                                     try {
                                         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
                                         val apiKey = prefs.getString("api_key", "") ?: ""
@@ -742,7 +632,6 @@ class MainActivity : AppCompatActivity() {
                                             val repairPrompt = "Исправь ошибку компиляции в исходном коде MainActivity.kt приложения:\nОшибка:\n$errLog\n\nКод:\n$code\n\nВызови update_self_code с исправленным кодом."
                                             history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", repairPrompt))))
                                             val res = callGeminiWithKeyPool(apiKey)
-                                            // обрабатываем ответ агента по автоисправлению
                                             val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
                                             val rParts = candidate.getJSONArray("parts")
                                             for (i in 0 until rParts.length()) {
@@ -968,13 +857,7 @@ class MainActivity : AppCompatActivity() {
         
         val payload = JSONObject().put("contents", history).put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
-        val systemInstructionText = when (currentMode) {
-            "chat" -> "Ты — дружелюбный ИИ-помощник в режиме Чат. Давай быстрые точные ответы, ищи информацию через fetch_webpage и работай с локальными файлами и заметками."
-            "code" -> "Ты — эксперт-разработчик Android в режиме Код. Сначала проверяй существующие файлы через read_self_code или read_file, аккуратно правиь код через update_self_code и собирай APK при необходимости."
-            "multiagent" -> "Ты — главный координатор в режиме Мультиагент. Обязательно дери сложные или комплексные задачи на подзадачи и запускай их параллельно через инструмент run_parallel_agents, используя доступные ключи."
-            "media" -> "Ты — креативный медиа-дизайнер в режиме Медиа. Активно используй генерацию изображений generate_image и видеомонтаж через run_ffmpeg."
-            else -> "Ты — универсальный ИИ-ассистент."
-        }
+        val systemInstructionText = "Ты универсальный автономный ИИ-суперагент. Сам определяй тип задачи без переключателей: на обычные вопросы отвечай сразу; при задачах на разработку приложений, написание сложного кода или сборку APK всегда автоматически подключай команду параллельных подагентов через run_parallel_agents, а для медиа и файлов используй соответствующие инструменты."
         payload.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemInstructionText))))
 
         val host = "generativelanguage" + ".googleapis.com"
@@ -1277,28 +1160,5 @@ class MainActivity : AppCompatActivity() {
             }
         } catch (_: Exception) {}
         return "amalexty"
-    }
-
-    private fun dexlsSafe(d: JSONArray): JSONArray = d
-    private fun throwException(e: Exception) { throw e }
-}
-
-private fun JSONArray.historyPush(obj: Any) {
-    this.put(obj)
-}
-
-object JSONObjects {
-    private fun createRunFfmpegDispatch(): String = "ok"
-    private fun createRunFfmpegDecl(): JSONObject {
-        return JSONObject().put("name", "run_ffmpeg")
-            .put("description", "Монтаж видео через ffmpeg")
-            .put("parameters", JSONObject().put("type", "OBJECT")
-                .put("properties", JSONObject()
-                    .put("cmd", JSONObject().put("type", "STRING"))
-                    .put("input_file", JSONObject().put("type", "STRING"))
-                    .put("output_file", JSONObject().put("type", "STRING"))
-                )
-                .put("required", JSONArray().put("cmd").put("input_file").put("output_file"))
-            )
     }
 }
