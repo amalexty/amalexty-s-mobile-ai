@@ -1,11 +1,18 @@
 package com.amalexty.mobileai
 
 import android.app.AlertDialog
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
+import android.media.RingtoneManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Base64
 import android.view.Gravity
@@ -15,6 +22,10 @@ import android.webkit.WebViewClient
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
 import com.arthenica.ffmpegkit.FFmpegKit
@@ -22,8 +33,10 @@ import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.zip.ZipInputStream
 
 class MainActivity : AppCompatActivity() {
     private var folderUri: Uri? = null
@@ -45,6 +58,12 @@ class MainActivity : AppCompatActivity() {
     private val repo = "amalexty/amalexty-s-mobile-ai"
     private var currentJob: Job? = null
 
+    private var keyIndex = 0
+
+    private val requestPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ -> }
+
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
@@ -59,7 +78,7 @@ class MainActivity : AppCompatActivity() {
             attachedFileUri = uri
             attachedMimeType = contentResolver.getType(uri) ?: "application/octet-stream"
             attachedFileName = DocumentFile.fromSingleUri(this, uri)?.name ?: "file"
-            attachmentLabel.text = "📎 $attachedFileName (нажмите для отмены)"
+            attachmentLabel.setText("📎 $attachedFileName (нажмите для отмены)")
             attachmentLabel.visibility = View.VISIBLE
         }
     }
@@ -68,6 +87,13 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         prefs.getString("folder", null)?.let { folderUri = Uri.parse(it) }
+
+        createNotificationChannel()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
 
         val root = LinearLayout(this).apply { 
             orientation = LinearLayout.VERTICAL
@@ -238,20 +264,33 @@ class MainActivity : AppCompatActivity() {
         appendMessage("ИИ", "⚡ Turbo-режим активирован!", false, null, null)
     }
 
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val name = "Обновления"
+            val descriptionText = "Уведомления о готовности новых версий APK"
+            val importance = NotificationManager.IMPORTANCE_HIGH
+            val channel = NotificationChannel("updates", name, importance).apply {
+                description = descriptionText
+            }
+            val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            notificationManager.createNotificationChannel(channel)
+        }
+    }
+
     private fun setSendButtonState(isRunning: Boolean) {
         val bg = btnSend.background as? GradientDrawable
         if (isRunning) {
-            btnSend.text = "⏹"
+            btnSend.setText("⏹")
             bg?.setColor(0xFFFF453A.toInt())
         } else {
-            btnSend.text = "▶"
+            btnSend.setText("▶")
             bg?.setColor(0xFF3A3A3C.toInt())
         }
     }
 
     private fun updateStatus() {
         val fName = folderUri?.let { DocumentFile.fromTreeUri(this, it)?.name } ?: "Папка не выбрана"
-        statusLabel.text = fName
+        statusLabel.setText(fName)
     }
 
     private fun appendMessage(sender: String, text: String, isUser: Boolean, mediaUri: Uri?, mimeType: String?): View {
@@ -355,7 +394,14 @@ class MainActivity : AppCompatActivity() {
     private fun showKeysDialog() {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(36, 24, 36, 24); setBackgroundColor(0xFF1B1B1D.toInt()) }
-        val edGemini = EditText(this).apply { setText(prefs.getString("api_key", "")); hint = "Gemini API Key"; setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF767678.toInt()) }
+        val edGemini = EditText(this).apply { 
+            setText(prefs.getString("api_key", ""))
+            hint = "Gemini API Key (можно несколько через запятую или перевод строки)"
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF767678.toInt())
+            minLines = 3
+            gravity = Gravity.TOP or Gravity.START
+        }
         val edGit = EditText(this).apply { setText(prefs.getString("gh_token", "")); hint = "GitHub Token"; setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF767678.toInt()) }
         box.addView(edGemini); box.addView(edGit)
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Ключи доступа").setView(box)
@@ -399,7 +445,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val fileListStr = files.mapNotNull { it.name }.joinToString("<br>")
-        val html = "<html><body style='background:#121212;color:#eee;font-family:sans-serif;padding:20px;'><h3р>Файлы в рабочей папке:</h3><p>$fileListStr</p></body></html>"
+        val html = "<html><body style='background:#121212;color:#eee;font-family:sans-serif;padding:20px;'><h3>Файлы в рабочей папке:</h3><p>$fileListStr</p></body></html>"
         webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
         scrollView.visibility = View.GONE; webView.visibility = View.VISIBLE
     }
@@ -409,10 +455,11 @@ class MainActivity : AppCompatActivity() {
         return URL("https://$h/repos/$repo/$endpoint")
     }
 
-    private fun getLatestBuildError(): String {
+    private fun getLatestBuildError(repoName: String): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return ""
+        val h = "api.github" + ".com"
         try {
-            val conn = (ghApi("actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
+            val conn = (URL("https://$h/repos/amalexty/$repoName/actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
                 setRequestProperty("Authorization", "Bearer $ghToken")
                 setRequestProperty("Accept", "application/vnd.github+json")
             }
@@ -421,24 +468,34 @@ class MainActivity : AppCompatActivity() {
             val runs = json.getJSONArray("workflow_runs")
             if (runs.length() == 0) return ""
             val run = runs.getJSONObject(0)
+            val runId = run.getLong("id")
             if (run.getString("conclusion") == "failure") {
-                val jobsUrl = run.getString("jobs_url")
-                val jConn = (URL(jobsUrl).openConnection() as HttpURLConnection).apply {
+                val logsUrl = "https://$h/repos/amalexty/$repoName/actions/runs/$runId/logs"
+                val lConn = (URL(logsUrl).openConnection() as HttpURLConnection).apply {
                     setRequestProperty("Authorization", "Bearer $ghToken")
                     setRequestProperty("Accept", "application/vnd.github+json")
                 }
-                if (jConn.responseCode in 200..299) {
-                    val jobsObj = JSONObject(jConn.inputStream.bufferedReader().use { it.readText() })
-                    val jobs = jobsObj.getJSONArray("jobs")
-                    for (i in 0 until jobs.length()) {
-                        val job = jobs.getJSONObject(i)
-                        val steps = job.getJSONArray("steps")
-                        for (s in 0 until steps.length()) {
-                            val step = steps.getJSONObject(s)
-                            if (step.getString("conclusion") == "failure") {
-                                return "Ошибка сборки в шаге '${step.getString("name")}'"
+                if (lConn.responseCode in 200..299) {
+                    val errorLines = mutableListOf<String>()
+                    ZipInputStream(lConn.inputStream).use { zis ->
+                        var entry = zis.nextEntry
+                        while (entry != null) {
+                            if (!entry.isDirectory) {
+                                val content = zis.bufferedReader().use { it.readText() }
+                                content.lineSequence().forEach { line ->
+                                    if (line.contains("e: file://") || 
+                                        line.contains("cannot be reassigned") || 
+                                        line.contains("Unresolved reference") || 
+                                        line.contains("FAILURE:")) {
+                                        errorLines.add(line)
+                                    }
+                                }
                             }
+                            entry = zis.nextEntry
                         }
+                    }
+                    if (errorLines.isNotEmpty()) {
+                        return errorLines.takeLast(10).joinToString("\n")
                     }
                 }
             }
@@ -453,8 +510,6 @@ class MainActivity : AppCompatActivity() {
         scope.launch {
             try {
                 val apkFile = withContext(Dispatchers.IO) {
-                    val err = getLatestBuildError()
-                    if (err.isNotEmpty()) throw Exception(err)
                     val conn = (ghApi("releases?per_page=1").openConnection() as HttpURLConnection).apply {
                         setRequestProperty("Authorization", "Bearer $ghToken")
                         setRequestProperty("Accept", "application/vnd.github+json")
@@ -487,18 +542,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun watchBuildAndNotify() {
+    private fun watchBuildAndInstall() {
         scope.launch(Dispatchers.IO) {
             val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return@launch
             if (ghToken.isEmpty()) return@launch
 
             withContext(Dispatchers.Main) {
-                appendMessage("Система", "⚡ Турбо-сборка запущенна. Ожидайте...", false, null, null)
+                appendMessage("Система", "⚡ Автономный контроль сборки запущен (до 6 мин)...", false, null, null)
             }
 
             var attempts = 0
-            while (attempts < 30) {
-                delay(8000)
+            var repairCount = 0
+            while (attempts < 18) { // 18 попыток * 20 сек = 6 минут
+                delay(20000)
                 attempts++
                 try {
                     val conn = (ghApi("actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
@@ -514,23 +570,93 @@ class MainActivity : AppCompatActivity() {
                         
                         if (status == "completed") {
                             if (conclusion == "success") {
-                                withContext(Dispatchers.Main) {
-                                    val builder = AlertDialog.Builder(this@MainActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                                    builder.setTitle("✨ Турбо-обновление готово!")
-                                    builder.setMessage("Новый APK успешно собран на GitHub. Установить обновление сейчас?")
-                                    builder.setPositiveButton("Установить") { _, _ ->
-                                        downloadAndInstallUpdate()
+                                // Скачиваем APK из релиза
+                                try {
+                                    val relConn = (ghApi("releases?per_page=1").openConnection() as HttpURLConnection).apply {
+                                        setRequestProperty("Authorization", "Bearer $ghToken")
+                                        setRequestProperty("Accept", "application/vnd.github+json")
                                     }
-                                    builder.setNegativeButton("Позже", null)
-                                    builder.show()
-                                }
+                                    val arr = JSONArray(relConn.inputStream.bufferedReader().use { it.readText() })
+                                    if (arr.length() > 0) {
+                                        val assets = arr.getJSONObject(0).getJSONArray("assets")
+                                        if (assets.length() > 0) {
+                                            val assetUrl = assets.getJSONObject(0).getString("url")
+                                            val dlConn = (URL(assetUrl).openConnection() as HttpURLConnection).apply {
+                                                setRequestProperty("Authorization", "Bearer $ghToken")
+                                                setRequestProperty("Accept", "application/octet-stream")
+                                            }
+                                            val apkFile = File(cacheDir, "update.apk")
+                                            dlConn.inputStream.use { inp -> apkFile.outputStream().use { inp.copyTo(it) } }
+
+                                            val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.provider", apkFile)
+                                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            val pendingIntent = PendingIntent.getActivity(
+                                                this@MainActivity, 0, installIntent,
+                                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                                            )
+
+                                            val notification = NotificationCompat.Builder(this@MainActivity, "updates")
+                                                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                                                .setContentTitle("AI Суперагент")
+                                                .setContentText("Обновление готово к установке!")
+                                                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                                                .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
+                                                .setContentIntent(pendingIntent)
+                                                .setAutoCancel(true)
+                                                .build()
+
+                                            NotificationManagerCompat.from(this@MainActivity).notify(1001, notification)
+
+                                            withContext(Dispatchers.Main) {
+                                                startActivity(installIntent)
+                                                appendMessage("Система", "✨ Сборка успешна! Открываю установщик APK...", false, null, null)
+                                            }
+                                        }
+                                    }
+                                } catch (_: Exception) {}
+                                break
                             } else {
-                                val err = getLatestBuildError()
-                                withContext(Dispatchers.Main) {
-                                    appendMessage("Система", "❌ Ошибка сборки:\n$err", false, null, null)
+                                // Ошибка сборки -> авторемонт если < 3
+                                val errLog = getLatestBuildError("amalexty-s-mobile-ai")
+                                if (repairCount < 3) {
+                                    repairCount++
+                                    withContext(Dispatchers.Main) {
+                                        appendMessage("Система", "[Авторемонт: обнаружена ошибка компиляции, исправляю...]\n$errLog", false, null, null)
+                                    }
+                                    // Пытаемся починить через вызов Gemini
+                                    try {
+                                        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+                                        val apiKey = prefs.getString("api_key", "") ?: ""
+                                        if (apiKey.isNotEmpty()) {
+                                            val code = readSelfCode("app/src/main/java/com/amalexty/mobileai/MainActivity.kt")
+                                            val repairPrompt = "Исправь ошибку компиляции в исходном коде MainActivity.kt приложения:\nОшибка:\n$errLog\n\nКод:\n$code\n\nВызови update_self_code с исправленным кодом."
+                                            history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", repairPrompt))))
+                                            val res = callGeminiWithRetry(apiKey)
+                                            // обрабатываем ответ агента по автоисправлению
+                                            val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
+                                            val rParts = candidate.getJSONArray("parts")
+                                            for (i in 0 until rParts.length()) {
+                                                val part = rParts.getJSONObject(i)
+                                                if (part.has("functionCall")) {
+                                                    val fc = part.getJSONObject("functionCall")
+                                                    if (fc.getString("name") == "update_self_code") {
+                                                        val args = fc.getJSONObject("args")
+                                                        updateSelfCode(args.getString("path"), args.getString("content"), args.getString("message"))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    } catch (_: Exception) {}
+                                } else {
+                                    withContext(Dispatchers.Main) {
+                                        appendMessage("Система", "❌ Сборка упала после 3 автопопыток ремонта:\n$errLog", false, null, null)
+                                    }
+                                    break
                                 }
                             }
-                            break
                         }
                     }
                 } catch (_: Exception) {}
@@ -572,7 +698,7 @@ class MainActivity : AppCompatActivity() {
         putConn.outputStream.use { it.write(body.toString().toByteArray()) }
         if (putConn.responseCode !in 200..299) return "Ошибка отправки: HTTP ${putConn.responseCode}"
         
-        watchBuildAndNotify()
+        watchBuildAndInstall()
 
         return "Турбо-обновление отправлено."
     }
@@ -594,6 +720,120 @@ class MainActivity : AppCompatActivity() {
         val f = dir.createFile("application/octet-stream", name) ?: return "Ошибка записи"
         contentResolver.openOutputStream(f.uri)?.use { it.write(content.toByteArray()) }
         return "Файл $name сохранен."
+    }
+
+    private fun searchLocalFiles(query: String): String {
+        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
+        val results = mutableListOf<String>()
+        dir.listFiles().forEach { file ->
+            val name = file.name ?: ""
+            if (name.contains(query, ignoreCase = true)) {
+                results.add(name)
+            } else {
+                try {
+                    val content = contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { it.readText() } ?: ""
+                    if (content.contains(query, ignoreCase = true)) {
+                        results.add("$name (содержит совпадение)")
+                    }
+                } catch (_: Exception) {}
+            }
+        }
+        return if (results.isEmpty()) "Ничего не найдено" else results.joinToString(", ")
+    }
+
+    private fun fetchWebpage(urlStr: String): String {
+        try {
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 5000
+                readTimeout = 5000
+            }
+            return conn.inputStream.bufferedReader().use { it.readText() }.take(5000)
+        } catch (e: Exception) {
+            return "Ошибка загрузки веб-страницы: ${e.message}"
+        }
+    }
+
+    private suspend fun runParallelAgents(tasksJsonStr: String): String {
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val apiKeyRaw = prefs.getString("api_key", "") ?: ""
+        if (apiKeyRaw.isEmpty()) return "Нет API ключа"
+        val keys = apiKeyRaw.split(Regex("[,\\n]+")).map { it.trim() }.filter { it.isNotEmpty() }
+        if (keys.isEmpty()) return "Нет валидных API ключей"
+
+        val tasksArray = JSONArray(tasksJsonStr)
+        val count = tasksArray.length()
+
+        withContext(Dispatchers.Main) {
+            appendMessage("Система", "[Мультиагент: запущено $count подагентов...]", false, null, null)
+        }
+
+        return coroutineScope {
+            val deferreds = (0 until count).map { i ->
+                val taskObj = tasksArray.getJSONObject(i)
+                val role = taskObj.optString("role", "Агент $i")
+                val taskDesc = taskObj.optString("task", "")
+                val assignedKey = keys[i % keys.size]
+
+                async(Dispatchers.IO) {
+                    try {
+                        val subHistory = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", "Роль: $role\nЗадание: $taskDesc"))))
+                        val res = callGeminiDirect(assignedKey, subHistory)
+                        val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
+                        val parts = candidate.getJSONArray("parts")
+                        var textResult = ""
+                        for (p in 0 until parts.length()) {
+                            val part = parts.getJSONObject(p)
+                            if (part.has("text")) textResult += part.getString("text") + "\n"
+                            else if (part.has("functionCall")) {
+                                val fc = part.getJSONObject("functionCall")
+                                val fn = fc.getString("name")
+                                val args = fc.optJSONObject("args") ?: JSONObject()
+                                val toolRes = when (fn) {
+                                    "read_file" -> readFile(args.getString("filename"))
+                                    "write_file" -> writeFile(args.getString("filename"), args.getString("content"))
+                                    "fetch_webpage" -> fetchWebpage(args.getString("url"))
+                                    "search_local_files" -> searchLocalFiles(args.getString("query"))
+                                    "read_self_code" -> readSelfCode(args.getString("path"))
+                                    else -> "Инструмент недоступен"
+                                }
+                                textResult += "Вызов $fn -> $toolRes\n"
+                            }
+                        }
+                        "[$role]: $textResult"
+                    } catch (e: Exception) {
+                        "[$role]: Ошибка: ${e.message}"
+                    }
+                }
+            }
+            deferreds.awaitAll().joinToString("\n---\n")
+        }
+    }
+
+    private fun callGeminiDirect(apiKey: String, customHistory: JSONArray): JSONObject {
+        val decls = JSONArray()
+            .put(JSONObject().put("name", "read_file").put("description", "Прочитать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
+            .put(JSONObject().put("name", "write_file").put("description", "Записать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
+            .put(JSONObject().put("name", "fetch_webpage").put("description", "Загрузить содержимое веб-страницы").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("url", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("url"))))
+            .put(JSONObject().put("name", "search_local_files").put("description", "Поиск файлов по имени или содержимому").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("query", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("query"))))
+            .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код с GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
+
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val modelName = prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
+
+        val payload = JSONObject()
+            .put("contents", customHistory)
+            .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
+
+        val host = "generativelanguage" + ".googleapis.com"
+        val url = URL("https://$host/v1beta/models/$modelName:generateContent")
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
+        }
+        conn.outputStream.use { it.write(payload.toString().toByteArray()) }
+        val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+        val responseText = stream.bufferedReader().use { it.readText() }
+        if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $responseText")
+        return JSONObject(responseText)
     }
 
     private fun generateImage(prompt: String, filename: String, apiKey: String): String {
@@ -756,8 +996,8 @@ class MainActivity : AppCompatActivity() {
         if (text.isEmpty() && uUri == null) return
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        val apiKey = prefs.getString("api_key", "") ?: ""
-        if (apiKey.isEmpty()) { showKeysDialog(); return }
+        val apiKeyRaw = prefs.getString("api_key", "") ?: ""
+        if (apiKeyRaw.isEmpty()) { showKeysDialog(); return }
 
         inputEdit.setText("")
         val capturedUri = uUri
@@ -792,7 +1032,7 @@ class MainActivity : AppCompatActivity() {
         currentJob = scope.launch {
             try {
                 while (true) {
-                    val res = withContext(Dispatchers.IO) { callGeminiWithRetry(apiKey) }
+                    val res = withContext(Dispatchers.IO) { callGeminiWithKeyPool(apiKeyRaw) }
                     val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
                     history.put(candidate)
                     val rParts = candidate.getJSONArray("parts")
@@ -820,9 +1060,10 @@ class MainActivity : AppCompatActivity() {
                                         "write_file" -> writeFile(args.getString("filename"), args.getString("content"))
                                         "read_self_code" -> readSelfCode(args.getString("path"))
                                         "update_self_code" -> updateSelfCode(args.getString("path"), args.getString("content"), args.getString("message"))
-                                        "generate_image" -> generateImage(args.getString("prompt"), args.getString("filename"), apiKey)
+                                        "generate_image" -> generateImage(args.getString("prompt"), args.getString("filename"), getNextApiKey(apiKeyRaw))
                                         "run_ffmpeg" -> runFfmpeg(args.getString("cmd"), args.getString("input_file"), args.getString("output_file"))
                                         "build_external_apk" -> buildExternalApk(args.getString("repo_name"), args.getString("files_json"))
+                                        "run_parallel_agents" -> runParallelAgents(args.getString("tasks_json"))
                                         else -> "Неизвестно"
                                     }
                                 } catch (e: Exception) {
@@ -855,21 +1096,35 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private suspend fun callGeminiWithRetry(apiKey: String): JSONObject {
+    private fun getNextApiKey(apiKeyRaw: String): String {
+        val keys = apiKeyRaw.split(Regex("[,\\n]+")).map { it.trim() }.filter { it.isNotEmpty() }
+        if (keys.isEmpty()) return apiKeyRaw
+        val key = keys[keyIndex % keys.size]
+        keyIndex = (keyIndex + 1) % keys.size
+        return key
+    }
+
+    private suspend fun callGeminiWithKeyPool(apiKeyRaw: String): JSONObject {
+        val keys = apiKeyRaw.split(Regex("[,\\n]+")).map { it.trim() }.filter { it.isNotEmpty() }
+        if (keys.isEmpty()) throw Exception("Нет API ключей")
+
         var attempts = 0
-        while (true) {
+        val maxAttempts = keys.size * 2
+        while (attempts < maxAttempts) {
+            val key = getNextApiKey(apiKeyRaw)
             try {
-                return callGemini(apiKey)
+                return callGemini(key)
             } catch (e: Exception) {
                 val msg = e.message ?: ""
-                if ((msg.contains("503") || msg.contains("429")) && attempts < 3) {
+                if ((msg.contains("429") || msg.contains("503") || msg.contains("HTTP 429") || msg.contains("HTTP 503"))) {
                     attempts++
-                    delay(3000)
+                    delay(1000)
                     continue
                 }
                 throw e
             }
         }
+        throw Exception("Превышены лимиты всех ключей в пуле (429/503)")
     }
 
     private fun cleanupHistoryOnError() {
@@ -908,6 +1163,7 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "generate_image").put("description", "Генерация изображения по промпту").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("prompt", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("prompt").put("filename"))))
             .put(JSONObjects.createRunFfmpegDecl())
             .put(JSONObject().put("name", "build_external_apk").put("description", "Создание внешнего APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
+            .put(JSONObject().put("name", "run_parallel_agents").put("description", "Запускает несколько независимых ИИ-подагентов параллельно для ускорения сложных задач. Принимает JSON-массив объектов [{\"role\": \"имя роли\", \"task\": \"задание\"}]").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("tasks_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("tasks_json"))))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val modelName = prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
