@@ -253,7 +253,7 @@ class MainActivity : AppCompatActivity() {
         statusLabel.text = fName
     }
 
-    private fun appendMessage(sender: String, text: String, isUser: Boolean, mediaUri: Uri?, mimeType: String?) {
+    private fun appendMessage(sender: String, text: String, isUser: Boolean, mediaUri: Uri?, mimeType: String?): View {
         val msgWrapper = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -346,6 +346,7 @@ class MainActivity : AppCompatActivity() {
         msgWrapper.addView(bubble)
         messagesContainer.addView(msgWrapper)
         scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
+        return msgWrapper
     }
 
     private fun showKeysDialog() {
@@ -748,7 +749,13 @@ class MainActivity : AppCompatActivity() {
                             val fc = part.getJSONObject("functionCall")
                             val fn = fc.getString("name")
                             val args = fc.optJSONObject("args") ?: JSONObject()
-                            appendMessage("Система", "[Действие: $fn]", false, null, null)
+                            
+                            // Одно обновляющееся сообщение для текущего действия
+                            var actionView: View? = null
+                            withContext(Dispatchers.Main) {
+                                actionView = appendMessage("Система", "⚡ Выполняю: $fn...", false, null, null)
+                            }
+
                             val result = withContext(Dispatchers.IO) {
                                 try {
                                     when (fn) {
@@ -766,6 +773,12 @@ class MainActivity : AppCompatActivity() {
                                     "Ошибка: ${e.message}"
                                 }
                             }
+
+                            // Удаляем плашку действия после выполнения
+                            withContext(Dispatchers.Main) {
+                                actionView?.let { messagesContainer.removeView(it) }
+                            }
+
                             funcResponses.put(JSONObject().put("functionResponse", JSONObject().put("name", fn).put("response", JSONObject().put("result", result))))
                         } else if (part.has("text")) {
                             appendMessage("ИИ", part.getString("text"), false, null, null)
@@ -834,7 +847,7 @@ class MainActivity : AppCompatActivity() {
         val decls = JSONArray()
             .put(JSONObject().put("name", "list_files").put("description", "Список файлов в рабочей папке"))
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
-            .put(JSONObject().put("name": "write_file").put("description", "Создать/изменить локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
+            .put(JSONObject().put("name", "write_file").put("description", "Создать/изменить локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
             .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код с GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
             .put(JSONObject().put("name", "update_self_code").put("description", "Обновить свой исходный код на GitHub и запустить пересборку APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("content").put("message"))))
             .put(JSONObject().put("name", "generate_image").put("description", "Генерация изображения по промпту").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("prompt", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("prompt").put("filename"))))
@@ -857,7 +870,7 @@ class MainActivity : AppCompatActivity() {
         conn.outputStream.use { it.write(payload.toString().toByteArray()) }
         val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
         val respText = stream.bufferedReader().use { it.readText() }
-        if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $respText")
+        if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $respTest")
         return JSONObject(respText)
     }
 }
