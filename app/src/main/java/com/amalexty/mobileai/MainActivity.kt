@@ -2009,11 +2009,11 @@ class MainActivity : AppCompatActivity() {
             requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
         }
         val reqBytes = payload.toString().toByteArray()
-        addTraffic(reqBytes.size.toLong())
+        addAiTraffic(reqBytes.size.toLong())
         conn.outputStream.use { it.write(reqBytes) }
         val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
         val responseBytes = stream.readBytes()
-        addTraffic(responseBytes.size.toLong())
+        addAiTraffic(responseBytes.size.toLong())
         val responseText = String(responseBytes)
         if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $responseText")
         return JSONObject(responseText)
@@ -2183,11 +2183,11 @@ class MainActivity : AppCompatActivity() {
             requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
         }
         val reqBytes = payload.toString().toByteArray()
-        addTraffic(reqBytes.size.toLong())
+        addAiTraffic(reqBytes.size.toLong())
         conn.outputStream.use { it.write(reqBytes) }
         val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
         val responseBytes = stream.readBytes()
-        addTraffic(responseBytes.size.toLong())
+        addAiTraffic(responseBytes.size.toLong())
         val responseText = String(responseBytes)
         if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $responseText")
         return JSONObject(responseText)
