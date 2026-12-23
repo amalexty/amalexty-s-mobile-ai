@@ -1646,6 +1646,7 @@ class MainActivity : AppCompatActivity() {
                         setRequestProperty("Accept", "application/octet-stream")
                     }
                     val file = File(cacheDir, "update.apk")
+                    val totalLen = dlConn.contentLengthLong
                     val downloadedBytes = dlConn.inputStream.use { inp ->
                         file.outputStream().use { out ->
                             var count = 0L
@@ -1654,6 +1655,12 @@ class MainActivity : AppCompatActivity() {
                             while (inp.read(buffer).also { read = it } != -1) {
                                 out.write(buffer, 0, read)
                                 count += read
+                                if (totalLen > 0) {
+                                    val pct = (count * 100 / totalLen).toInt().coerceIn(0, 100)
+                                    withContext(Dispatchers.Main) {
+                                        buildStatusMeter.setText("🟡 Скачивание: $pct%")
+                                    }
+                                }
                             }
                             count
                         }
