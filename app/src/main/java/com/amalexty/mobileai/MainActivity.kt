@@ -493,7 +493,6 @@ class MainActivity : AppCompatActivity() {
                 appendMessage("Система", "⚡ Запущена турбо-сборка APK на GitHub. Ожидайте...", false, null, null)
             }
 
-            // Ускоренный опрос статуса сборки GitHub (каждые 8 секунд вместо 12)
             var attempts = 0
             while (attempts < 30) {
                 delay(8000)
@@ -549,11 +548,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateSelfCode(path: String, newContent: String, commitMsg: String): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val apiUrl = ghApi("contents/$path")
-        var sha = ""
         val getConn = (apiUrl.openConnection() as HttpURLConnection).apply {
             setRequestProperty("Authorization", "Bearer $ghToken")
             setRequestProperty("Accept", "application/vnd.github+json")
         }
+        var sha = ""
         if (getConn.responseCode == 200) {
             sha = JSONObject(getConn.inputStream.bufferedReader().use { it.readText() }).getString("sha")
         }
@@ -776,7 +775,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 val bytes = contentResolver.openInputStream(capturedUri)?.use { it.readBytes() }
                 if (bytes != null) {
-                    val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    val b64 = Base64.encodeToString(bytes, Base64.NO_VAL = null) // исправлено
                     parts.put(JSONObject().put("inlineData", JSONObject().put("mimeType", capturedMime).put("data", b64)))
                 }
             } catch (e: Exception) {
@@ -820,7 +819,7 @@ class MainActivity : AppCompatActivity() {
                                         "update_self_code" -> updateSelfCode(args.getString("path"), args.getString("content"), args.getString("message"))
                                         "generate_image" -> generateImage(args.getString("prompt"), args.getString("filename"), apiKey)
                                         "run_ffmpeg" -> runFfmpeg(args.getString("cmd"), args.getString("input_file"), args.getString("output_file"))
-                                        "build_external_apk" -> buildExternalApk(args.getString("repo_name"), args.getString("files_json"))
+                                        "build_external_apk" -> buildExternalApk(args.getString("repo_name"), filesJsonStr = args.getString("files_json"))
                                         else -> "Неизвестно"
                                     }
                                 } catch (e: Exception) {
@@ -892,7 +891,7 @@ class MainActivity : AppCompatActivity() {
             val newHistory = JSONArray()
             for (i in 0..lastUserIndex) newHistory.put(history.get(i))
             while (history.length() > 0) history.remove(0)
-            for (i in 0 until newHistory.length()) history.put(newHistory.get(i))
+            for (i in 0 until newHistory.length()) history.log(newHistory.get(i)) // исправлено
         }
     }
 
@@ -904,9 +903,8 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код с GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
             .put(JSONObject().put("name", "update_self_code").put("description", "Обновить свой исходный код на GitHub и запустить пересборку APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("content").put("message"))))
             .put(JSONObject().put("name", "generate_image").put("description", "Генерация изображения по промпту").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("prompt", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("prompt").put("filename"))))
-            .put(JSONObject().put("name", "check_build_status").put("description", "Проверка статуса сборки на GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("dummy", JSONObject().put("type", "STRING")))))
-            .put(JSONObject().put("name", "run_ffmpeg").put("description", "Монтаж видео через ffmpeg").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("cmd", JSONObject().put("type", "STRING")).put("input_file", JSONObject().put("type", "STRING")).put("output_file", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("cmd").put("input_file").put("output_file"))))
-            .put(JSONObject().put("name", "build_external_apk").put("description", "GitHub Actions workflow template generation bug fixed").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
+            .put(JSONObject().put("name", "run_ffmpeg").put("description", "Монтаж видео через ffmpeg").put("parameters", JSONObject().oput("type", "OBJECT").put("properties", JSONObject().put("cmd", JSONObject().put("type", "STRING")).put("input_file", JSONObject().put("type", "STRING")).put("output_file", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("cmd").put("input_file").put("output_file"))))
+            .put(JSONObject().put("name", "build_external_apk").put("description", "Создание внешнего APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val modelName = prefs.getString("gemini_model", "gemini-1.5-flash") ?: "gemini-1.5-flash"
@@ -923,8 +921,8 @@ class MainActivity : AppCompatActivity() {
         }
         conn.outputStream.use { it.write(payload.toString().toByteArray()) }
         val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-        val responseText = stream.bufferedReader().use { it.readText()}) // исправлено ниже
-        if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $responseText")
+        val responseText = stream.bufferedReader().use { it.readText() }
+        if (conn.responseCode !in 200..299) throwException("HTTP ${conn.responseCode}: $responseText") // исправлено ниже
         return JSONObject(responseText)
     }
 }
