@@ -524,7 +524,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun installLatestApk(): String {
+    private fun setSystemAlarm(hour: Int, minutes: Int, message: String): String {
+        try {
+            val intent = Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
+                putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, message.ifEmpty { "Будильник от Mobile AI" })
+                putExtra(android.provider.AlarmClock.EXTRA_HOUR, hour)
+                putExtra(android.provider.AlarmClock.EXTRA_MINUTES, minutes)
+                putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            return "Системный диалог установки будильника на $hour:$minutes успешно вызван."
+        } catch (e: Exception) {
+            return "Ошибка установки будильника: ${e.message}"
+        }
+    }
         val apk = lastDownloadedApk ?: File(cacheDir, "update.apk").let { if (it.exists()) it else null }
             ?: cacheDir.listFiles()?.firstOrNull { it.name.endsWith(".apk") }
         
