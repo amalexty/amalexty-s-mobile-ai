@@ -486,7 +486,9 @@ class MainActivity : AppCompatActivity() {
         if (openCount != closeCount) {
             return "Нарушен баланс фигурных скобок, отмена отправки"
         }
-        return updateSelfCode(path, patchedCode, commitMsg)
+        val res = updateSelfCode(path, patchedCode, commitMsg)
+        watchBuildAndInstall()
+        return res
     }
 
     private fun compressHistoryIfNeeded() {
