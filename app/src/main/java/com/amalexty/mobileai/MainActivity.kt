@@ -956,6 +956,28 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    
+    private fun saveHistory() {
+        try {
+            getSharedPreferences("prefs", MODE_PRIVATE).edit().putString("chat_history", history.toString()).apply()
+        } catch (_: Exception) {}
+    }
+
+    private fun cleanupHistoryOnError() {
+        while (history.length() > 0) {
+            val last = history.optJSONObject(history.length() - 1) ?: break
+            val role = last.optString("role")
+            val parts = last.optJSONArray("parts")
+            val hasText = parts != null && parts.length() > 0 && parts.getJSONObject(0).has("text")
+            if (role == "user" && hasText) {
+                history.remove(history.length() - 1)
+                break
+            }
+            history.remove(history.length() - 1)
+        }
+        saveHistory()
+    }
+
     private fun callGeminiDirect(apiKey: String, customHistory: JSONArray): JSONObject {
         val decls = JSONArray()
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
