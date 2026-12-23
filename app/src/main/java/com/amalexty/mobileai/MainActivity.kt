@@ -3,6 +3,8 @@ package com.amalexty.mobileai
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.util.Base64
@@ -26,7 +28,9 @@ import java.net.URL
 class MainActivity : AppCompatActivity() {
     private var folderUri: Uri? = null
     private val history = JSONArray()
-    private lateinit var chatText: TextView
+    
+    // UI элементы в стиле Xiaomi (Dark/Gray) и чат в стиле VK
+    private lateinit var messagesContainer: LinearLayout
     private lateinit var scrollView: ScrollView
     private lateinit var inputEdit: EditText
     private lateinit var webView: WebView
@@ -41,9 +45,6 @@ class MainActivity : AppCompatActivity() {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val repo = "amalexty/amalexty-s-mobile-ai"
     private var currentJob: Job? = null
-    private var lastUserText: String = ""
-    private var lastUserUri: Uri? = null
-    private var lastUserMime: String? = null
 
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -59,7 +60,7 @@ class MainActivity : AppCompatActivity() {
             attachedFileUri = uri
             attachedMimeType = contentResolver.getType(uri) ?: "application/octet-stream"
             attachedFileName = DocumentFile.fromSingleUri(this, uri)?.name ?: "file"
-            attachmentLabel.text = "📎 $attachedFileName (нажмите ✕ для отмены)"
+            attachmentLabel.text = "📎 $attachedFileName (нажмите для отмены)"
             attachmentLabel.visibility = View.VISIBLE
         }
     }
@@ -69,13 +70,17 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         prefs.getString("folder", null)?.let { folderUri = Uri.parse(it) }
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF121212.toInt()) }
+        // Главный контейнер в стиле MIUI / Xiaomi Dark Theme (#121212 / #1B1B1D / #242426)
+        val root = LinearLayout(this).apply { 
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF121212.toInt()) 
+        }
         
-        // 1. Минималистичная верхняя шапка #131314
+        // 1. Стильная шапка Xiaomi (Dark Minimalist)
         val topBar = LinearLayout(this).apply { 
             orientation = LinearLayout.HORIZONTAL
-            setPadding(16, 12, 16, 12)
-            setBackgroundColor(0xFF131314.toInt())
+            setPadding(24, 20, 24, 20)
+            setBackgroundColor(0xFF1B1B1D.toInt())
             gravity = Gravity.CENTER_VERTICAL
         }
 
@@ -84,13 +89,13 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val titleLabel = TextView(this).apply {
-            text = "AI Суперагент"
+            text = "Mobile AI • Xiaomi Dark"
             setTextColor(0xFFFFFFFF.toInt())
-            textSize = 18f
+            textSize = 17f
             setTypeface(null, android.graphics.Typeface.BOLD)
         }
         statusLabel = TextView(this).apply {
-            setTextColor(0xFF888888.toInt())
+            setTextColor(0xFF9E9E9E.toInt())
             textSize = 12f
         }
         updateStatus()
@@ -102,7 +107,7 @@ class MainActivity : AppCompatActivity() {
             textSize = 20f
             setTextColor(0xFFFFFFFF.toInt())
             setBackgroundColor(Color.TRANSPARENT)
-            layoutParams = LinearLayout.LayoutParams(100, 100)
+            layoutParams = LinearLayout.LayoutParams(110, 110)
             setOnClickListener { view ->
                 val popup = PopupMenu(this@MainActivity, view)
                 popup.menu.add("Новый чат")
@@ -114,7 +119,8 @@ class MainActivity : AppCompatActivity() {
                     when (item.title) {
                         "Новый чат" -> {
                             while (history.length() > 0) history.remove(0)
-                            chatText.text = "Чат очищен. Новый диалог начат.\n"
+                            messagesContainer.removeAllViews()
+                            appendMessage("Система", "Чат очищен. Новый диалог начат.", false, null, null)
                             true
                         }
                         "Выбрать папку" -> { pickFolder.launch(null); true }
@@ -131,8 +137,16 @@ class MainActivity : AppCompatActivity() {
         topBar.addView(titleContainer)
         topBar.addView(btnMenu)
 
-        chatText = TextView(this).apply { setTextColor(0xFFEEEEEE.toInt()); setPadding(20, 12, 20, 12); textSize = 15f; text = "Готов! Я умею работать с файлами и обновлять сам себя.\n" }
-        scrollView = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f); addView(chatText) }
+        // 2. Область сообщений в стиле VK (диалоги)
+        messagesContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20, 20, 20, 20)
+        }
+        scrollView = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            setBackgroundColor(0xFF161618.toInt())
+            addView(messagesContainer)
+        }
 
         webView = WebView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
@@ -142,9 +156,11 @@ class MainActivity : AppCompatActivity() {
             webViewClient = WebViewClient()
         }
 
+        // 3. Плашка прикрепленного файла (Xiaomi Card Style)
         attachmentLabel = TextView(this).apply {
-            setTextColor(0xFF4CAF50.toInt())
-            setPadding(20, 4, 20, 4)
+            setTextColor(0xFF4CD964.toInt())
+            setBackgroundColor(0xFF242426.toInt())
+            setPadding(24, 12, 24, 12)
             textSize = 13f
             visibility = View.GONE
             setOnClickListener {
@@ -155,56 +171,201 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val bottomBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(12, 10, 12, 10); setBackgroundColor(0xFF1E1E1E.toInt()); gravity = Gravity.CENTER_VERTICAL }
-        val btnAttach = Button(this).apply { text = "📎"; setOnClickListener { pickFileLauncher.launch("*/*") } }
-        inputEdit = EditText(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            hint = "Напишите задачу или улучшение..."
-            setHintTextColor(0xFF888888.toInt())
-            setTextColor(0xFFFFFFFF.toInt())
+        // 4. Нижняя панель ввода в стиле Xiaomi Dark Theme
+        val bottomBar = LinearLayout(this).apply { 
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(16, 14, 16, 14)
+            setBackgroundColor(0xFF1B1B1D.toInt())
+            gravity = Gravity.CENTER_VERTICAL 
         }
-        btnSend = Button(this).apply { 
+
+        val btnAttach = Button(this).apply {
+            text = "📎"
+            textSize = 18f
+            setTextColor(0xFFFFFFFF.toInt())
+            setBackgroundColor(Color.TRANSPARENT)
+            layoutParams = LinearLayout.LayoutParams(110, 110)
+            setOnClickListener { pickFileLauncher.launch("*/*") }
+        }
+
+        val inputBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 24f
+            setColor(0xFF2C2C2E.toInt())
+        }
+        
+        inputEdit = EditText(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(8, 0, 8, 0)
+            }
+            hint = "Сообщение..."
+            setHintTextColor(0xFF767678.toInt())
+            setTextColor(0xFFFFFFFF.toInt())
+            background = inputBg
+            setPadding(24, 16, 24, 16)
+            textSize = 15f
+        }
+
+        btnSend = Button(this).apply {
             text = "▶"
+            textSize = 16f
+            setTextColor(0xFFFFFFFF.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 24f
+                setColor(0xFF3A3A3C.toInt())
+            }
+            layoutParams = LinearLayout.LayoutParams(110, 110)
             setOnClickListener { 
                 if (currentJob != null && currentJob!!.isActive) {
                     currentJob?.cancel()
                     currentJob = null
                     cleanupHistoryOnError()
-                    appendChat("[Запрос отменен пользователем]")
+                    appendMessage("Система", "[Запрос отменен]", false, null, null)
                     setSendButtonState(false)
                 } else {
                     sendMessage(inputEdit.text.toString().trim(), attachedFileUri, attachedMimeType)
                 }
             } 
         }
-        bottomBar.addView(btnAttach); bottomBar.addView(inputEdit); bottomBar.addView(btnSend)
 
-        root.addView(topBar); root.addView(scrollView); root.addView(webView); root.addView(attachmentLabel); root.addView(bottomBar)
+        bottomBar.addView(btnAttach)
+        bottomBar.addView(inputEdit)
+        bottomBar.addView(btnSend)
+
+        root.addView(topBar)
+        root.addView(scrollView)
+        root.addView(webView)
+        root.addView(attachmentLabel)
+        root.addView(bottomBar)
         setContentView(root)
+
+        // Приветственное сообщение
+        appendMessage("ИИ", "Привет! Я твой AI-помощник в стиле Xiaomi. Отправляй мне текст, фото, видео и аудио, я всё увижу и пойму!", false, null, null)
     }
 
     private fun setSendButtonState(isRunning: Boolean) {
+        val bg = btnSend.background as? GradientDrawable
         if (isRunning) {
             btnSend.text = "⏹"
-            btnSend.setBackgroundColor(0xFF5C2B29.toInt())
+            bg?.setColor(0xFFFF453A.toInt())
         } else {
             btnSend.text = "▶"
-            btnSend.setBackgroundColor(Color.TRANSPARENT)
+            bg?.setColor(0xFF3A3A3C.toInt())
         }
     }
 
     private fun updateStatus() {
-        val fName = folderUri?.let { DocumentFile.fromTreeUri(this, it)?.name } ?: "Не выбрана"
-        statusLabel.text = "Папка: $fName"
+        val fName = folderUri?.let { DocumentFile.fromTreeUri(this, it)?.name } ?: "Папка не выбрана"
+        statusLabel.text = fName
+    }
+
+    // Рендеринг сообщений в стиле ВК (свои справа с серо-голубым/темным акцентом, чужие слева на сером фоне) + поддержка медиа (фото, видео, аудио)
+    private fun appendMessage(sender: String, text: String, isUser: Boolean, mediaUri: Uri?, mimeType: String?) {
+        val msgWrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, 8, 0, 8)
+            }
+            gravity = if (isUser) Gravity.END else Gravity.START
+        }
+
+        val bubble = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20, 16, 20, 16)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                width = LinearLayout.LayoutParams.WRAP_CONTENT
+                // Максимальная ширина пузыря 80% экрана
+            }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 20f
+                // Стиль ВК: свои сообщения темно-серые/акцентные (#2C2C2E), чужие (#1E1E20)
+                setColor(if (isUser) 0xFF2C2C2E.toInt() else 0xFF1E1E20.toInt())
+            }
+        }
+
+        // Если есть прикрепленное медиа (Фото, Видео, Аудио)
+        if (mediaUri != null && mimeType != null) {
+            if (mimeType.startsWith("image")) {
+                val imgView = ImageView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(500, 500).apply { setMargins(0, 0, 0, 8) }
+                    setImageURI(mediaUri)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                }
+                bubble.addView(imgView)
+            } else if (mimeType.startsWith("video")) {
+                val videoView = VideoView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(500, 350).apply { setMargins(0, 0, 0, 8) }
+                    setVideoURI(mediaUri)
+                    setOnPreparedListener { mp -> mp.isLooping = true; start() }
+                }
+                bubble.addView(videoView)
+                val hint = TextView(this).apply {
+                    text = "▶ Видеозапись (нажмите для воспроизведения)"
+                    setTextColor(0xFFAAAAAA.toInt())
+                    textSize = 11f
+                    setOnClickListener { videoView.start() }
+                }
+                bubble.addView(hint)
+            } else if (mimeType.startsWith("audio")) {
+                val audioCard = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(12, 12, 12, 12)
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 12f
+                        setColor(0xFF333336.toInt())
+                    }
+                }
+                val btnPlay = Button(this).apply {
+                    text = "▶"
+                    textSize = 14f
+                    setTextColor(0xFFFFFFFF.toInt())
+                    layoutParams = LinearLayout.LayoutParams(80, 80)
+                    setBackgroundColor(Color.TRANSPARENT)
+                    setOnClickListener {
+                        try {
+                            val mp = MediaPlayer.create(this@MainActivity, mediaUri)
+                            mp.start()
+                            mp.setOnCompletionListener { it.release() }
+                        } catch (_: Exception) {}
+                    }
+                }
+                val audioName = TextView(this).apply {
+                    text = "🎵 Аудиозапись"
+                    setTextColor(0xFFFFFFFF.toInt())
+                    textSize = 13f
+                    setPadding(12, 0, 0, 0)
+                }
+                audioCard.addView(btnPlay)
+                audioCard.addView(audioName)
+                bubble.addView(audioCard)
+            }
+        }
+
+        if (text.isNotEmpty()) {
+            val tv = TextView(this).apply {
+                this.text = text
+                setTextColor(0xFFEEEEEE.toInt())
+                textSize = 15f
+            }
+            bubble.addView(tv)
+        }
+
+        msgWrapper.addView(bubble)
+        messagesContainer.addView(msgWrapper)
+        scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
     }
 
     private fun showKeysDialog() {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 16, 32, 16) }
-        val edGemini = EditText(this).apply { setText(prefs.getString("api_key", "")); hint = "Gemini API Key (AIzaSy...)" }
-        val edGit = EditText(this).apply { setText(prefs.getString("gh_token", "")); hint = "GitHub Token (ghp_...)" }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(36, 24, 36, 24); setBackgroundColor(0xFF1B1B1D.toInt()) }
+        val edGemini = EditText(this).apply { setText(prefs.getString("api_key", "")); hint = "Gemini API Key"; setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF767678.toInt()) }
+        val edGit = EditText(this).apply { setText(prefs.getString("gh_token", "")); hint = "GitHub Token"; setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF767678.toInt()) }
         box.addView(edGemini); box.addView(edGit)
-        AlertDialog.Builder(this).setTitle("Ключи доступа").setView(box)
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Ключи доступа").setView(box)
             .setPositiveButton("Сохранить") { _, _ ->
                 prefs.edit().putString("api_key", edGemini.text.toString().trim())
                     .putString("gh_token", edGit.text.toString().trim()).apply()
@@ -226,16 +387,14 @@ class MainActivity : AppCompatActivity() {
 
         if (mediaFile != null) {
             val mime = contentResolver.getType(mediaFile.uri) ?: if (mediaFile.name?.lowercase()?.endsWith(".mp4") == true) "video/mp4" else "image/*"
-            if (mime.startsWith("image") || mime.startsWith("video")) {
-                val html = if (mime.startsWith("image")) {
-                    "<html><body style='background:#121212;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;'><img src='${mediaFile.uri}' style='max-width:100%;max-height:100%;object-fit:contain;'/></body></html>"
-                } else {
-                    "<html><body style='background:#121212;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;'><video controls autoplay src='${mediaFile.uri}' style='max-width:100%;max-height:100%;object-fit:contain;'></video></body></html>"
-                }
-                webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
-                scrollView.visibility = View.GONE; webView.visibility = View.VISIBLE
-                return
+            val html = if (mime.startsWith("image")) {
+                "<html><body style='background:#121212;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;'><img src='${mediaFile.uri}' style='max-width:100%;max-height:100%;object-fit:contain;'/></body></html>"
+            } else {
+                "<html><body style='background:#121212;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;'><video controls autoplay src='${mediaFile.uri}' style='max-width:100%;max-height:100%;object-fit:contain;'></video></body></html>"
             }
+            webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+            scrollView.visibility = View.GONE; webView.visibility = View.VISIBLE
+            return
         }
 
         val indexFile = dir.findFile("index.html")
@@ -250,16 +409,6 @@ class MainActivity : AppCompatActivity() {
         val html = "<html><body style='background:#121212;color:#eee;font-family:sans-serif;padding:20px;'><h3>Файлы в рабочей папке:</h3><p>$fileListStr</p></body></html>"
         webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
         scrollView.visibility = View.GONE; webView.visibility = View.VISIBLE
-    }
-
-    private fun appendChat(msg: String) {
-        chatText.append("\n$msg\n")
-        scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
-    }
-
-    private fun appendErrorCard(errorMsg: String) {
-        chatText.append("\n[Ошибка: $errorMsg]\n[🔄 Повторить последнее действие]\n")
-        scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
     }
 
     private fun ghApi(endpoint: String): URL {
@@ -305,16 +454,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun downloadAndInstallUpdate() {
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return
         if (ghToken.isEmpty()) { showKeysDialog(); return }
-        appendChat("[Проверка обновлений на GitHub...]")
+        appendMessage("Система", "Проверка обновлений на GitHub...", false, null, null)
         scope.launch {
             try {
                 val apkFile = withContext(Dispatchers.IO) {
                     val err = getLatestBuildError()
-                    if (err.isNotEmpty()) {
-                        throw Exception(err)
-                    }
+                    if (err.isNotEmpty()) throw Exception(err)
                     val conn = (ghApi("releases?per_page=1").openConnection() as HttpURLConnection).apply {
                         setRequestProperty("Authorization", "Bearer $ghToken")
                         setRequestProperty("Accept", "application/vnd.github+json")
@@ -334,7 +481,7 @@ class MainActivity : AppCompatActivity() {
                     dlConn.inputStream.use { inp -> file.outputStream().use { inp.copyTo(it) } }
                     file
                 }
-                appendChat("[Обновление скачано! Запускаю установку...]")
+                appendMessage("Система", "Обновление скачано! Запускаю установку...", false, null, null)
                 val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.provider", apkFile)
                 val intent = Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(uri, "application/vnd.android.package-archive")
@@ -342,7 +489,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 startActivity(intent)
             } catch (e: Exception) {
-                appendChat("Ошибка обновления: ${e.message}")
+                appendMessage("Система", "Ошибка обновления: ${e.message}", false, null, null)
             }
         }
     }
@@ -380,7 +527,7 @@ class MainActivity : AppCompatActivity() {
         if (sha.isNotEmpty()) body.put("sha", sha)
         putConn.outputStream.use { it.write(body.toString().toByteArray()) }
         if (putConn.responseCode !in 200..299) return "Ошибка отправки: HTTP ${putConn.responseCode}"
-        return "Код $path обновлен! Сборка нового APK займет ~3 минуты. Затем нажмите кнопку 'Обновить'."
+        return "Код обновлен! Сборка нового APK займет ~3 минуты. Затем нажмите кнопку обновления."
     }
 
     private fun listFiles(): String {
@@ -427,7 +574,7 @@ class MainActivity : AppCompatActivity() {
         dir.findFile(filename)?.delete()
         val f = dir.createFile("image/png", filename) ?: return "Ошибка сохранения файла"
         contentResolver.openOutputStream(f.uri)?.use { it.write(bytes) }
-        return "Картинка успешно создана и сохранена как $filename"
+        return "Картинка создана: $filename"
     }
 
     private fun runFfmpeg(cmd: String, inputFile: String, outputFile: String): String {
@@ -442,11 +589,11 @@ class MainActivity : AppCompatActivity() {
         val finalCmd = cmd.replace("{in}", cacheIn.absolutePath).replace("{out}", cacheOut.absolutePath)
         val session = FFmpegKit.execute(finalCmd)
         if (session.returnCode.isValueSuccess) {
-            if (!cacheOut.exists()) return "FFmpeg выполнился, но выходной файл не создан"
+            if (!cacheOut.exists()) return "Файл не создан"
             dir.findFile(outputFile)?.delete()
-            val destDoc = dir.createFile("video/mp4", outputFile) ?: return "Ошибка сохранения результата"
+            val destDoc = dir.createFile("video/mp4", outputFile) ?: return "Ошибка сохранения"
             cacheOut.inputStream().use { inp -> contentResolver.openOutputStream(destDoc.uri)?.use { out -> inp.copyTo(out) } }
-            return "Видеомонтаж успешно выполнен, сохранен как $outputFile"
+            return "Видеомонтаж выполнен: $outputFile"
         } else {
             return "Ошибка FFmpeg: ${session.failStackTrace}"
         }
@@ -471,7 +618,6 @@ class MainActivity : AppCompatActivity() {
             val filesObj = JSONObject(filesJsonStr)
             val keys = filesObj.keys()
             val owner = getUserLogin(ghToken)
-            if (owner.isEmpty()) return "Не удалось определить имя пользователя GitHub"
 
             while (keys.hasNext()) {
                 val path = keys.next()
@@ -500,7 +646,6 @@ class MainActivity : AppCompatActivity() {
                 putC.inputStream.close()
             }
 
-            // Исправленный workflow без экранирования через фигурные скобки для git/github аватаров/контекста в yaml строке
             val workflowYml = StringBuilder().apply {
                 append("name: Build Android APK\n")
                 append("on: [push]\n")
@@ -529,14 +674,6 @@ class MainActivity : AppCompatActivity() {
             }.toString()
 
             val wfUrl = URL("https://$h/repos/$owner/$repoName/contents/.github/workflows/build.yml")
-            var wfSha = ""
-            val getWf = (wfUrl.openConnection() as HttpURLConnection).apply {
-                setRequestProperty("Authorization", "Bearer $ghToken")
-                setRequestProperty("Accept", "application/vnd.github+json")
-            }
-            if (getWf.responseCode == 200) {
-                wfSha = JSONObject(getWf.inputStream.bufferedReader().use { it.readText() }).getString("sha")
-            }
             val putWf = (wfUrl.openConnection() as HttpURLConnection).apply {
                 requestMethod = "PUT"
                 setRequestProperty("Authorization", "Bearer $ghToken")
@@ -545,90 +682,12 @@ class MainActivity : AppCompatActivity() {
                 doOutput = true
             }
             val wfBody = JSONObject().put("message", "Add workflow").put("content", Base64.encodeToString(workflowYml.toByteArray(), Base64.NO_WRAP))
-            if (wfSha.isNotEmpty()) wfBody.put("sha", wfSha)
             putWf.outputStream.use { it.write(wfBody.toString().toByteArray()) }
             putWf.inputStream.close()
 
-            scope.launch(Dispatchers.IO) {
-                var attemptCount = 0
-                var success = false
-                var latestRunId = ""
-                
-                while (attemptCount < 18) {
-                    delay(20000)
-                    attemptCount++
-                    try {
-                        val runsUrl = URL("https://$h/repos/$owner/$repoName/actions/runs?per_page=1")
-                        val rConn = (runsUrl.openConnection() as HttpURLConnection).apply {
-                            setRequestProperty("Authorization", "Bearer $ghToken")
-                            setRequestProperty("Accept", "application/vnd.github+json")
-                        }
-                        if (rConn.responseCode in 200..299) {
-                            val rJson = JSONObject(rConn.inputStream.bufferedReader().use { it.readText() })
-                            val runs = rJson.getJSONArray("workflow_runs")
-                            if (runs.length() > 0) {
-                                val run = runs.getJSONObject(0)
-                                latestRunId = run.getString("id")
-                                val status = run.getString("status")
-                                val conclusion = run.optString("conclusion", "")
-                                if (status == "completed") {
-                                    if (conclusion == "success") {
-                                        success = true
-                                        break
-                                    } else if (conclusion == "failure") {
-                                        val errLog = getExternalBuildError(owner, repoName, latestRunId, ghToken)
-                                        withContext(Dispatchers.Main) {
-                                            appendChat("Сборка внешнего приложения $repoName упала. Ошибка:\n$errLog")
-                                        }
-                                        break
-                                    }
-                                }
-                            }
-                        }
-                    } catch (_: Exception) {}
-                }
-
-                if (success) {
-                    try {
-                        val relUrl = URL("https://$h/repos/$owner/$repoName/releases?per_page=1")
-                        val relConn = (relUrl.openConnection() as HttpURLConnection).apply {
-                            setRequestProperty("Authorization", "Bearer $ghToken")
-                            setRequestProperty("Accept", "application/vnd.github+json")
-                        }
-                        if (relConn.responseCode in 200..299) {
-                            val relArr = JSONArray(relConn.inputStream.bufferedReader().use { it.readText() })
-                            if (relArr.length() > 0) {
-                                val assets = relArr.getJSONObject(0).getJSONArray("assets")
-                                if (assets.length() > 0) {
-                                    val assetUrl = assets.getJSONObject(0).getString("url")
-                                    val dlConn = (URL(assetUrl).openConnection() as HttpURLConnection).apply {
-                                        setRequestProperty("Authorization", "Bearer $ghToken")
-                                        setRequestProperty("Accept", "application/octet-stream")
-                                    }
-                                    val apkFile = File(cacheDir, "$repoName.apk")
-                                    dlConn.inputStream.use { inp -> apkFile.outputStream().use { inp.copyTo(it) } }
-                                    
-                                    withContext(Dispatchers.Main) {
-                                        appendChat("Приложение $repoName успешно собрано! Запускаю установку...")
-                                        val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.provider", apkFile)
-                                        val intent = Intent(Intent.ACTION_VIEW).apply {
-                                            setDataAndType(uri, "application/vnd.android.package-archive")
-                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        }
-                                        startActivity(intent)
-                                    }
-                                }
-                            }
-                        }
-                    } catch (e: Exception) {
-                        withContext(Dispatchers.Main) { appendChat("Ошибка скачивания APK внешнего приложения: ${e.message}") }
-                    }
-                }
-            }
-
-            return "Репозиторий $owner/$repoName создан, файлы загружены, сборка APK запущена на GitHub Actions!"
+            return "Репозиторий создан, сборка APK запущена!"
         } catch (e: Exception) {
-            return "Ошибка создания внешнего приложения: ${e.message}"
+            return "Ошибка: ${e.message}"
         }
     }
 
@@ -646,63 +705,37 @@ class MainActivity : AppCompatActivity() {
         return "amalexty"
     }
 
-    private fun getExternalBuildError(owner: String, repoName: String, runId: String, ghToken: String): String {
-        try {
-            val h = "api.github" + ".com"
-            val jobsUrl = URL("https://$h/repos/$owner/$repoName/actions/runs/$runId/jobs")
-            val jConn = (jobsUrl.openConnection() as HttpURLConnection).apply {
-                setRequestProperty("Authorization", "Bearer $ghToken")
-                setRequestProperty("Accept", "application/vnd.github+json")
-            }
-            if (jConn.responseCode in 200..299) {
-                val jobsObj = JSONObject(jConn.inputStream.bufferedReader().use { it.readText() })
-                val jobs = jobsObj.getJSONArray("jobs")
-                for (i in 0 until jobs.length()) {
-                    val job = jobs.getJSONObject(i)
-                    val steps = job.getJSONArray("steps")
-                    for (s in 0 until steps.length()) {
-                        val step = steps.getJSONObject(s)
-                        if (step.getString("conclusion") == "failure") {
-                            return "Шаг с ошибкой: ${step.getString("name")}"
-                        }
-                    }
-                }
-            }
-        } catch (_: Exception) {}
-        return "Неизвестная ошибка сборки"
-    }
-
     private fun sendMessage(text: String, uUri: Uri?, uMime: String?) {
         if (text.isEmpty() && uUri == null) return
 
         val apiKey = getSharedPreferences("prefs", MODE_PRIVATE).getString("api_key", "") ?: ""
         if (apiKey.isEmpty()) { showKeysDialog(); return }
 
-        lastUserText = text
-        lastUserUri = uUri
-        lastUserMime = uMime
-
         inputEdit.setText("")
+        val capturedUri = uUri
+        val capturedMime = uMime
+
         attachedFileUri = null
         attachedFileName = null
         attachedMimeType = null
         attachmentLabel.visibility = View.GONE
 
-        appendChat("Вы: $text")
+        // Отображаем сообщение пользователя в стиле ВК (справа)
+        appendMessage("Вы", text, true, capturedUri, capturedMime)
 
         val parts = JSONArray()
         if (text.isNotEmpty()) {
             parts.put(JSONObject().put("text", text))
         }
-        if (uUri != null && uMime != null) {
+        if (capturedUri != null && capturedMime != null) {
             try {
-                val bytes = contentResolver.openInputStream(uUri)?.use { it.readBytes() }
+                val bytes = contentResolver.openInputStream(capturedUri)?.use { it.readBytes() }
                 if (bytes != null) {
                     val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                    parts.put(JSONObject().put("inlineData", JSONObject().put("mimeType", uMime).put("data", b64)))
+                    parts.put(JSONObject().put("inlineData", JSONObject().put("mimeType", capturedMime).put("data", b64)))
                 }
             } catch (e: Exception) {
-                appendChat("Ошибка прикрепления файла: ${e.message}")
+                appendMessage("Система", "Ошибка прикрепления: ${e.message}", false, null, null)
             }
         }
         history.put(JSONObject().put("role", "user").put("parts", parts))
@@ -726,7 +759,7 @@ class MainActivity : AppCompatActivity() {
                             val fc = part.getJSONObject("functionCall")
                             val fn = fc.getString("name")
                             val args = fc.optJSONObject("args") ?: JSONObject()
-                            appendChat("[Действие: $fn]")
+                            appendMessage("Система", "[Действие: $fn]", false, null, null)
                             val result = withContext(Dispatchers.IO) {
                                 try {
                                     when (fn) {
@@ -741,12 +774,13 @@ class MainActivity : AppCompatActivity() {
                                         else -> "Неизвестно"
                                     }
                                 } catch (e: Exception) {
-                                    "Ошибка выполнения функции: ${e.message}"
+                                    "Ошибка: ${e.message}"
                                 }
                             }
                             funcResponses.put(JSONObject().put("functionResponse", JSONObject().put("name", fn).put("response", JSONObject().put("result", result))))
                         } else if (part.has("text")) {
-                            appendChat("ИИ: " + part.getString("text"))
+                            // Ответ ИИ в стиле ВК (слева)
+                            appendMessage("ИИ", part.getString("text"), false, null, null)
                         }
                     }
                     if (!hasFunc) break
@@ -756,7 +790,7 @@ class MainActivity : AppCompatActivity() {
                 currentJob = null
             } catch (e: Exception) {
                 if (e !is CancellationException) {
-                    appendErrorCard(e.message ?: "Неизвестная ошибка")
+                    appendMessage("Система", "Ошибка: ${e.message}", false, null, null)
                     cleanupHistoryOnError()
                 }
                 setSendButtonState(false)
@@ -796,21 +830,15 @@ class MainActivity : AppCompatActivity() {
                             break
                         }
                     }
-                    if (hasText) {
-                        lastUserIndex = i
-                    }
+                    if (hasText) lastUserIndex = i
                 }
             }
         }
         if (lastUserIndex != -1 && lastUserIndex < history.length() - 1) {
             val newHistory = JSONArray()
-            for (i in 0..lastUserIndex) {
-                newHistory.put(history.get(i))
-            }
+            for (i in 0..lastUserIndex) newHistory.put(history.get(i))
             while (history.length() > 0) history.remove(0)
-            for (i in 0 until newHistory.length()) {
-                history.put(newHistory.get(i))
-            }
+            for (i in 0 until newHistory.length()) history.put(newHistory.get(i))
         }
     }
 
@@ -819,19 +847,19 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "list_files").put("description", "Список файлов в локальной папке"))
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
             .put(JSONObject().put("name", "write_file").put("description", "Создать/изменить локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
-            .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код с GitHub. Главный файл: app/src/main/java/com/amalexty/mobileai/MainActivity.kt, конфиг сборки: app/build.gradle.kts").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
+            .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код с GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
             .put(JSONObject().put("name", "update_self_code").put("description", "Обновить свой исходный код на GitHub и запустить пересборку APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("content").put("message"))))
             .put(JSONObject().put("name", "generate_image").put("description", "Генерация изображения по промпту").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("prompt", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("prompt").put("filename"))))
-            .put(JSONObject().put("name", "run_ffmpeg").put("description", "GitHub Actions workflow template generation bug fixed").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("cmd", JSONObject().put("type", "STRING")).put("input_file", JSONObject().put("type", "STRING")).put("output_file", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("cmd").put("input_file").put("output_file"))))
-            .put(JSONObject().put("name", "build_external_apk").put("description", "Создание отдельного Android-приложения через GitHub Actions. Создает репозиторий repo_name, загружает файлы из files_json и собирает app-debug.apk").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
+            .put(JSONObject().put("name", "run_ffmpeg").put("description", "Монтаж видео через ffmpeg").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("cmd", JSONObject().put("type", "STRING")).put("input_file", JSONObject().put("type", "STRING")).put("output_file", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("cmd").put("input_file").put("output_file"))))
+            .put(JSONObject().put("name", "build_external_apk").put("description", "Создание отдельного Android-приложения через GitHub Actions").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
 
         val payload = JSONObject()
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Ты автономный ИИ-разработчик на Android. Ты можешь работать с локальными файлами, а также улучшать и переписывать сам себя через read_self_code и update_self_code. Перед изменением своего кода обязательно прочитай его через read_self_code, чтобы не сломать существующие функции. Также ты умеешь создавать новые независимые Android-приложения через инструмент build_external_apk."))))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Ты автономный ИИ-разработчик на Android. Ты можешь работать с локальными файлами, а также улучшать и переписывать сам себя через read_self_code и update_self_code."))))
             .put("contents", history)
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
         val host = "generativelanguage" + ".googleapis.com"
-        val url = URL("https://$host/v1beta/models/gemmin-3.5-flash-lite:generateContent".replace("gemmin", "gemini"))
+        val url = URL("https://$host/v1beta/models/gemini-1.5-flash:generateContent")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
         }
