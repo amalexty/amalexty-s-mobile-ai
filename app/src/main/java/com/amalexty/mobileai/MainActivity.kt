@@ -879,11 +879,20 @@ class MainActivity : AppCompatActivity() {
         val tasksArray = JSONArray(tasksJsonStr)
         val count = tasksArray.length()
 
+        val rolesSummary = mutableListOf<String>()
+        for (i in 0 until count) {
+            val taskObj = tasksArray.getJSONObject(i)
+            val role = taskObj.optString("role", "Агент")
+            val taskDesc = taskObj.optString("task", "выполнение задачи")
+            rolesSummary.add("[$role] $taskDesc")
+        }
+        val summaryStr = rolesSummary.joinToString(" | ")
+
         withContext(Dispatchers.Main) {
-            appendMessage("Система", "[Мультиагент: запущено $count подагентов...]", false, null, null)
+            appendMessage("Система", "👥 Команда в работе: $summaryStr", false, null, null)
         }
 
-        return coroutineScope {
+        val resultStr = coroutineScope {
             val deferreds = (0 until count).map { i ->
                 val taskObj = tasksArray.getJSONObject(i)
                 val role = taskObj.optString("role", "Агент $i")
@@ -925,6 +934,12 @@ class MainActivity : AppCompatActivity() {
             }
             deferreds.awaitAll().joinToString("\n---\n")
         }
+
+        withContext(Dispatchers.Main) {
+            appendMessage("Система", "✅ Команда завершила этап, Архитектор проверяет результат...", false, null, null)
+        }
+
+        return resultStr
     }
 
     
@@ -981,7 +996,12 @@ class MainActivity : AppCompatActivity() {
         
         val payload = JSONObject().put("contents", history).put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
-        val systemInstructionText = "Ты универсальный автономный ИИ-суперагент. Сам определяй тип задачи без переключателей: на обычные вопросы отвечай сразу; при задачах на разработку приложений, написание сложного кода или сборку APK всегда автоматически подключай команду параллельных подагентов через run_parallel_agents, а для медиа и файлов используй соответствующие инструменты."
+        val systemInstructionText = """Ты — Агент 1 (Архитектор и Контролер, главный поток) в строгой 3-ролевой модели мультиагентов:
+1. Агент 1 (Архитектор и Контролер, Ты сам): Не пиши длинный код вслепую сразу. Сначала составь четкое ТЗ, распредели задачи между Кодером и Ресерчером через run_parallel_agents, а после получения их ответов обязательно проведи финальный аудит кода на синтаксис (проверка скобок, setText, экранирования $) перед вызовом update_self_code или build_external_apk.
+2. Агент 2 ("role": "Кодер"): Специализируется только на написании чистого, рабочего кода (Kotlin, Gradle, HTML/JS) строго по ТЗ Архитектора.
+3. Агент 3 ("role": "Ресерчер-QA"): Параллельно с Кодером ищет актуальную информацию и версии библиотек через fetch_webpage, проверяет существующие файлы через read_self_code / read_file и выявляет потенциальные баги или несовместимости.
+
+Сам определяй тип задачи без переключателей: на обычные вопросы отвечай сразу; при разработке приложений, написании сложного кода или сборке APK всегда запускай команду через run_parallel_agents, используя роли "Кодер" и "Ресерчер-QA"."""
         payload.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemInstructionText))))
 
         val host = "generativelanguage" + ".googleapis.com"
