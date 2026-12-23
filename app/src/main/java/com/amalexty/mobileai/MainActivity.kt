@@ -886,9 +886,13 @@ class MainActivity : AppCompatActivity() {
         watchJob?.cancel()
         watchJob = scope.launch(Dispatchers.IO) {
             val powerManager = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-            val wakeLock = powerManager.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "MobileAI::BuildWatcher").apply {
-                acquire(7 * 60 * 1000L)
-            }
+            var wakeLock: android.os.PowerManager.WakeLock? = null
+            try {
+                wakeLock = powerManager.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "MobileAI::BuildWatcher").apply {
+                    acquire(7 * 60 * 1000L)
+                }
+            } catch (_: Exception) {}
+
             try {
                 val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return@launch
                 if (ghToken.isEmpty()) return@launch
@@ -1003,9 +1007,11 @@ class MainActivity : AppCompatActivity() {
                     } catch (_: Exception) {}
                 }
             } finally {
-                if (wakeLock.isHeld) {
-                    try { if (wakeLock.isHeld) wakeLock.release() } catch (_: Exception) {}
-                }
+                try {
+                    if (wakeLock != null && wakeLock.isHeld) {
+                        wakeLock.release()
+                    }
+                } catch (_: Exception) {}
             }
         }
     }
