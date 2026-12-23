@@ -317,6 +317,28 @@ class MainActivity : AppCompatActivity() {
         root.addView(attachmentLabel)
         root.addView(bottomBar)
         setContentView(root)
+
+        for (i in 0 until history.length()) {
+            val item = history.optJSONObject(i) ?: continue
+            val role = item.optString("role", "")
+            val parts = item.optJSONArray("parts")
+            if (parts != null && parts.length() > 0) {
+                val p = parts.optJSONObject(0)
+                if (p != null) {
+                    if (p.has("text")) {
+                        val txt = p.getString("text")
+                        if (role == "user") {
+                            appendMessage("Вы", txt, true, null, null)
+                        } else if (role == "model") {
+                            appendMessage("AI", txt, false, null, null)
+                        }
+                    } else if (p.has("functionCall")) {
+                        val fn = p.getJSONObject("functionCall").getString("name")
+                        appendMessage("Система", "[Действие: $fn]", false, null, null)
+                    }
+                }
+            }
+        }
     }
 
     private fun sendNotification(title: String, message: String): String {
