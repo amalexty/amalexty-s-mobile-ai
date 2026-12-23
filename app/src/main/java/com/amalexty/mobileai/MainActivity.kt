@@ -292,7 +292,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 bubble.addView(videoView)
                 val hint = TextView(this).apply {
-                    text = "▶ Видеозапись (нажмите для воспроизведения)"
+                    setText("▶ Видеозапись (нажмите для воспроизведения)")
                     setTextColor(0xFFAAAAAA.toInt())
                     textSize = 11f
                     setOnClickListener { videoView.start() }
@@ -911,7 +911,7 @@ class MainActivity : AppCompatActivity() {
         val modelName = prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
 
         val payload = JSONObject()
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Все ошибки компиляции полностью устранены. Новая стабильная версия собирается.")))))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Все ошибки компиляции полностью устранены. Новая стабильная версия собирается."))))
             .put("contents", history)
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
