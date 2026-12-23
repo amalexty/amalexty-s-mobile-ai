@@ -234,7 +234,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(bottomBar)
         setContentView(root)
 
-        appendMessage("ИИ", "⚡ Turbo-режим активирован! Отвечаю быстрее, опрос GitHub ускорен до 8 секунд.", false, null, null)
+        appendMessage("ИИ", "⚡ Turbo-режим активирован! Опрос GitHub ускорен.", false, null, null)
     }
 
     private fun setSendButtonState(isRunning: Boolean) {
@@ -490,7 +490,7 @@ class MainActivity : AppCompatActivity() {
             if (ghToken.isEmpty()) return@launch
 
             withContext(Dispatchers.Main) {
-                appendMessage("Система", "⚡ Запущена турбо-сборка APK на GitHub. Ожидайте...", false, null, null)
+                appendMessage("Система", "⚡ Запущена турбо-сборка APK на GitHub. Ожидайте (~2 мин)...", false, null, null)
             }
 
             var attempts = 0
@@ -775,7 +775,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 val bytes = contentResolver.openInputStream(capturedUri)?.use { it.readBytes() }
                 if (bytes != null) {
-                    val b64 = Base64.encodeToString(bytes, Base64.NO_VAL = null) // исправлено
+                    val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
                     parts.put(JSONObject().put("inlineData", JSONObject().put("mimeType", capturedMime).put("data", b64)))
                 }
             } catch (e: Exception) {
@@ -819,7 +819,7 @@ class MainActivity : AppCompatActivity() {
                                         "update_self_code" -> updateSelfCode(args.getString("path"), args.getString("content"), args.getString("message"))
                                         "generate_image" -> generateImage(args.getString("prompt"), args.getString("filename"), apiKey)
                                         "run_ffmpeg" -> runFfmpeg(args.getString("cmd"), args.getString("input_file"), args.getString("output_file"))
-                                        "build_external_apk" -> buildExternalApk(args.getString("repo_name"), filesJsonStr = args.getString("files_json"))
+                                        "build_external_apk" -> buildExternalApk(args.getString("repo_name"), args.getString("files_json"))
                                         else -> "Неизвестно"
                                     }
                                 } catch (e: Exception) {
@@ -888,10 +888,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (lastUserIndex != -1 && lastUserIndex < history.length() - 1) {
-            val newHistory = JSONArray()
+            val newHistory =JSONArray()
             for (i in 0..lastUserIndex) newHistory.put(history.get(i))
             while (history.length() > 0) history.remove(0)
-            for (i in 0 until newHistory.length()) history.log(newHistory.get(i)) // исправлено
+            for (i in 0 until newHistory.length()) history.put(newHistory.get(i))
         }
     }
 
@@ -900,17 +900,17 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "list_files").put("description", "Список файлов в рабочей папке"))
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
             .put(JSONObject().put("name", "write_file").put("description", "Создать/изменить локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
-            .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код с GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
+            .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код сGitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("query", "fast").put("required", JSONArray().put("path"))))
             .put(JSONObject().put("name", "update_self_code").put("description", "Обновить свой исходный код на GitHub и запустить пересборку APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path").put("content").put("message"))))
             .put(JSONObject().put("name", "generate_image").put("description", "Генерация изображения по промпту").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("prompt", JSONObject().put("type", "STRING")).put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("prompt").put("filename"))))
-            .put(JSONObject().put("name", "run_ffmpeg").put("description", "Монтаж видео через ffmpeg").put("parameters", JSONObject().oput("type", "OBJECT").put("properties", JSONObject().put("cmd", JSONObject().put("type", "STRING")).put("input_file", JSONObject().put("type", "STRING")).put("output_file", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("cmd").put("input_file").put("output_file"))))
-            .put(JSONObject().put("name", "build_external_apk").put("description", "Создание внешнего APK").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("repo_name", JSONObject().put("type", "STRING")).put("files_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("repo_name").put("files_json"))))
+            .put(JSONObject().put("name", "run_ffmpeg").put("description", "Монтаж видео через ffmpeg").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("cmd", JSONObject().put("type", "STRING")).put("input_file", JSONObject().put("type", "STRING")).put("output_file", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("cmd").put("input_file").put("output_file"))))
+            .put(JSONObject().put("name", "build_external_apk").put("description", "Job optimized for speed").put("repo_name", "app").put("files_json", "{}"))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val modelName = prefs.getString("gemini_model", "gemini-1.5-flash") ?: "gemini-1.5-flash"
 
         val payload = JSONObject()
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Thou art an autonomous Android AI developer. You can read/write local files and update your own source code via read_self_code and update_self_code. Work extremely fast, efficiently, and with maximum performance (Turbo mode enabled)."))))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Thou art an autonomous Android AI developer in Turbo Mode. Write concise, direct, and fast code updates. Avoid unnecessary verbosity."))))
             .put("contents", history)
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
@@ -922,7 +922,7 @@ class MainActivity : AppCompatActivity() {
         conn.outputStream.use { it.write(payload.toString().toByteArray()) }
         val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
         val responseText = stream.bufferedReader().use { it.readText() }
-        if (conn.responseCode !in 200..299) throwException("HTTP ${conn.responseCode}: $responseText") // исправлено ниже
+        if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $responseText")
         return JSONObject(responseText)
     }
 }
