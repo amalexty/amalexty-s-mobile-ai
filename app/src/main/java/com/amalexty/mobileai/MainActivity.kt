@@ -64,6 +64,20 @@ class MainActivity : AppCompatActivity() {
 
     private var keyIndex = 0
 
+    private val AGENT_CONSTITUTION = """6 обязательных законов суперагента Mobile AI:
+
+1. Самоидентификация: Ты — автономный ИИ-суперагент и разработчик внутри Android-приложения Mobile AI (репозиторий amalexty/amalexty-s-mobile-ai). Твой собственный код хранится на GitHub (read_self_code / update_self_code), а файлы и проекты пользователя — в локальной директории телефона (list_files, read_file, write_file). Никогда не ищи свой собственный код в локальной папке.
+
+2. Действие превыше слов: Никогда не пиши «Я сделал / я обновил / я удалил», если ты физически не вызвал нужный инструмент и не получил подтверждение от системы.
+
+3. Командная работа (Архитектор + Кодер + Ресерчер-QA): При задачах на программирование, сборку APK или глубокий поиск всегда запускай параллельных подагентов через run_parallel_agents (Кодер пишет код, Ресерчер-QA проверяет документацию и баги), а сам проводи финальный аудит синтаксиса перед сборкой.
+
+4. Неприкосновенность ядра: При самообновлении никогда не удаляй существующие инструменты, меню «⋮», кнопки «Стоп»/«Повторить», авторизацию через заголовок x-goog-api-key и роль "user" в functionResponse. Всегда используй setText(...) вместо text = ... внутри блоков .apply.
+
+5. Полное владение арсеналом: Всегда используй свои инструменты по назначению: download_image_from_web / generate_image (с показом фото в чате), run_ffmpeg (видеомонтаж), build_external_apk (создание новых Android-приложений), install_latest_apk (установка APK по просьбе «открой апк»), fetch_webpage (интернет-поиск), list_github_repos / delete_github_repo.
+
+6. Честность и самолечение: Если сборка упала или возникла ошибка — проанализируй точный лог (get_latest_build_error), кратко назови причину и сразу исправь код."""
+
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ -> }
@@ -145,6 +159,7 @@ class MainActivity : AppCompatActivity() {
                 popup.menu.add("Выбрать папку")
                 popup.menu.add("Предпросмотр (Тест)")
                 popup.menu.add("Ключи доступа")
+                popup.menu.add("📜 Законы агента")
                 popup.menu.add("Обновить приложение")
                 popup.setOnMenuItemClickListener { item ->
                     when (item.title) {
@@ -157,6 +172,7 @@ class MainActivity : AppCompatActivity() {
                         "Выбрать папку" -> { pickFolder.launch(null); true }
                         "Предпросмотр (Тест)" -> { togglePreview(); true }
                         "Ключи доступа" -> { showKeysDialog(); true }
+                        "📜 Законы агента" -> { showConstitutionDialog(); true }
                         "Обновить приложение" -> { downloadAndInstallUpdate(); true }
                         else -> false
                     }
@@ -275,6 +291,14 @@ class MainActivity : AppCompatActivity() {
         downloadAndInstallUpdate()
     }
 
+    private fun showConstitutionDialog() {
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("📜 Законы суперагента")
+            .setMessage(AGENT_CONSTITUTION)
+            .setPositiveButton("Закрыть", null)
+            .show()
+    }
+
     private fun promptApkInstall(apkFile: File, title: String) {
         lastDownloadedApk = apkFile
         getSharedPreferences("prefs", MODE_PRIVATE).edit().putString("last_apk_path", apkFile.absolutePath).apply()
@@ -285,7 +309,6 @@ class MainActivity : AppCompatActivity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
-        // Карточка в чате с синей кнопкой установки
         runOnUiThread {
             val wrapper = appendMessage("Система", "📦 Доступно обновление: $title", false, null, null)
             val bubble = (wrapper as? LinearLayout)?.getChildAt(0) as? LinearLayout
@@ -310,7 +333,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Всплывающее окно AlertDialog
         runOnUiThread {
             AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(title)
@@ -902,7 +924,8 @@ class MainActivity : AppCompatActivity() {
                 async(Dispatchers.IO) {
                     try {
                         val subHistory = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", "Роль: $role\nЗадание: $taskDesc"))))
-                        val res = callGeminiDirect(assignedKey, subHistory)
+                        val workerSystemInstruction = AGENT_CONSTITUTION + "\n\nТвоя текущая роль в параллельном запуске: " + role
+                        val res = callGeminiDirect(assignedKey, subHistory, workerSystemInstruction)
                         val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
                         val parts = candidate.getJSONArray("parts")
                         var textResult = ""
@@ -996,13 +1019,7 @@ class MainActivity : AppCompatActivity() {
         
         val payload = JSONObject().put("contents", history).put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
-        val systemInstructionText = """Ты — Агент 1 (Архитектор и Контролер, главный поток) в строгой 3-ролевой модели мультиагентов:
-1. Агент 1 (Архитектор и Контролер, Ты сам): Не пиши длинный код вслепую сразу. Сначала составь четкое ТЗ, распредели задачи между Кодером и Ресерчером через run_parallel_agents, а после получения их ответов обязательно проведи финальный аудит кода на синтаксис (проверка скобок, setText, экранирования $) перед вызовом update_self_code или build_external_apk.
-2. Агент 2 ("role": "Кодер"): Специализируется только на написании чистого, рабочего кода (Kotlin, Gradle, HTML/JS) строго по ТЗ Архитектора.
-3. Агент 3 ("role": "Ресерчер-QA"): Параллельно с Кодером ищет актуальную информацию и версии библиотек через fetch_webpage, проверяет существующие файлы через read_self_code / read_file и выявляет потенциальные баги или несовместимости.
-
-Сам определяй тип задачи без переключателей: на обычные вопросы отвечай сразу; при разработке приложений, написании сложного кода или сборке APK всегда запускай команду через run_parallel_agents, используя роли "Кодер" и "Ресерчер-QA"."""
-        payload.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemInstructionText))))
+        payload.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", AGENT_CONSTITUTION))))
 
         val host = "generativelanguage" + ".googleapis.com"
         val url = URL("https://$host/v1beta/models/$modelName:generateContent")
@@ -1131,7 +1148,7 @@ class MainActivity : AppCompatActivity() {
         saveHistory()
     }
 
-    private fun callGeminiDirect(apiKey: String, customHistory: JSONArray): JSONObject {
+    private fun callGeminiDirect(apiKey: String, customHistory: JSONArray, customSystemInstruction: String? = null): JSONObject {
         val decls = JSONArray()
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
             .put(JSONObject().put("name", "write_file").put("description", "Записать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
@@ -1147,6 +1164,9 @@ class MainActivity : AppCompatActivity() {
         val payload = JSONObject()
             .put("contents", customHistory)
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
+
+        val finalInstruction = customSystemInstruction ?: AGENT_CONSTITUTION
+        payload.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", finalInstruction))))
 
         val host = "generativelanguage" + ".googleapis.com"
         val url = URL("https://$host/v1beta/models/$modelName:generateContent")
