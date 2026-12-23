@@ -840,7 +840,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     if (!hasFunc) break
-                    history.put(JSONObject().put("role", "user").put("parts", funcResponses))
+                    history.historyPush(JSONObject().put("role", "user").put("parts", funcResponses))
                 }
                 setSendButtonState(false)
                 currentJob = null
@@ -920,11 +920,11 @@ class MainActivity : AppCompatActivity() {
         val host = "generativelanguage" + ".googleapis.com"
         val url = URL("https://$host/v1beta/models/$modelName:generateContent")
         val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput =ть true
+            requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
         }
         conn.outputStream.use { it.write(payload.toString().toByteArray()) }
         val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-        val responseText = stream.bufferedReader().use { it.readText() -> it.readText() }
+        val responseText = stream.bufferedReader().use { it.readText() }
         if (conn.responseCode !in 200..299) throwException(Exception("HTTP ${conn.responseCode}: $responseText"))
         return JSONObject(responseText)
     }
@@ -933,7 +933,12 @@ class MainActivity : AppCompatActivity() {
     private fun throwException(e: Exception) { throw e }
 }
 
+private fun JSONArray.historyPush(obj: Any) {
+    this.put(obj)
+}
+
 object JSONObjects {
+    fun createRunFfmpegDispatch(): String = "ok"
     fun createRunFfmpegDecl(): JSONObject {
         return JSONObject().put("name", "run_ffmpeg")
             .put("description", "Монтаж видео через ffmpeg")
