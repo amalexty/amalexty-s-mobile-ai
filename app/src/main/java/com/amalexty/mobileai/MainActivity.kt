@@ -652,28 +652,54 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun openApp(appName: String): String {
+        try {
+            val pm = packageManager
+            val packages = pm.getInstalledApplications(0)
+            for (appInfo in packages) {
+                val label = pm.getApplicationLabel(appInfo).toString()
+                if (label.contains(appName, ignoreCase = true) || appInfo.packageName.contains(appName, ignoreCase = true)) {
+                    val intent = pm.getLaunchIntentForPackage(appInfo.packageName)
+                    if (intent != null) {
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(intent)
+                        return "Приложение '$label' (${appInfo.packageName}) успешно запущено."
+                    }
+                }
+            }
+            return "Приложение по запросу '$appName' не найдено на устройстве."
+        } catch (e: Exception) {
+            return "Ошибка запуска приложения: ${e.message}"
+        }
+    }
+
+    private fun dialPhone(phoneNumber: String): String {
+        try {
+            val cleanNumber = phoneNumber.filter { it.isDigit() || it == '+' }
+            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$cleanNumber")).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            return "Экран набора номера для $cleanNumber успешно открыт."
+        } catch (e: Exception) {
+            return "Ошибка открытия набора номера: ${e.message}"
+        }
+    }
+
     private fun setSystemAlarm(hour: Int, minutes: Int, message: String): String {
         try {
             val intent = Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
                 putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, message.ifEmpty { "Будильник от Mobile AI" })
                 putExtra(android.provider.AlarmClock.EXTRA_HOUR, hour)
                 putExtra(android.provider.AlarmClock.EXTRA_MINUTES, minutes)
-                putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+                putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(intent)
-            return "Системный диалог установки будильника на $hour:$minutes успешно вызван."
+            return "Системный будильник на $hour:$minutes ($message) успешно установлен."
         } catch (e: Exception) {
             return "Ошибка установки будильника: ${e.message}"
         }
-        val apk = lastDownloadedApk ?: File(cacheDir, "update.apk").let { if (it.exists()) it else null }
-            ?: cacheDir.listFiles()?.firstOrNull { it.name.endsWith(".apk") }
-        
-        if (apk != null && apk.exists()) {
-            promptApkInstall(apk, "Обновление APK")
-            return "Открываю установщик для APK: ${apk.name}"
-        }
-        return "Скачанный APK-файл не найден. Сначала выполните сборку или скачайте обновление."
     }
 
     private fun createNotificationChannel() {
