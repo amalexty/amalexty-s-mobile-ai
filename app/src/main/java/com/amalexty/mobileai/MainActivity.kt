@@ -119,6 +119,14 @@ class MainActivity : AppCompatActivity() {
             if (f.exists()) lastDownloadedApk = f
         }
 
+        val savedHistoryStr = prefs.getString("chat_history", "[]") ?: "[]"
+        try {
+            val savedArr = JSONArray(savedHistoryStr)
+            for (i in 0 until savedArr.length()) {
+                history.put(savedArr.getJSONObject(i))
+            }
+        } catch (_: Exception) {}
+
         createNotificationChannel()
         if (Build.VERSION.SDK_INT >= 33) {
             if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
