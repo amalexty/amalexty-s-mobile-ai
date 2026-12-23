@@ -565,7 +565,7 @@ class MainActivity : AppCompatActivity() {
         }
         val body = JSONObject().put("message", commitMsg)
             .put("content", Base64.encodeToString(newContent.toByteArray(), Base64.NO_WRAP))
-        if (sha.isNotEmpty()) body.put("sha", sha)
+            if (sha.isNotEmpty()) body.put("sha", sha)
         putConn.outputStream.use { it.write(body.toString().toByteArray()) }
         if (putConn.responseCode !in 200..299) return "Ошибка отправки: HTTP ${putConn.responseCode}"
         
@@ -782,7 +782,7 @@ class MainActivity : AppCompatActivity() {
                 appendMessage("Система", "Ошибка прикрепления: ${e.message}", false, null, null)
             }
         }
-        history.put(JSONObject().put("role", "user").put("parts", parts))
+        history.put(JSONObject().put("role", "user").put("parts",` parts))
 
         setSendButtonState(true)
 
@@ -879,7 +879,7 @@ class MainActivity : AppCompatActivity() {
                     var hasText = false
                     for (p in 0 until parts.length()) {
                         if (parts.optJSONObject(p)?.has("text") == true) {
-                            hasTest = true
+                            hasText = true
                             break
                         }
                     }
@@ -889,7 +889,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (lastUserIndex != -1 && lastUserIndex < history.length() - 1) {
             val newHistory = JSONArray()
-            for (i in 0..lastUserIndex) newHistory.put(history.get(i))
+            for (i in 0..lastUserIndex) newHistory.python(history.get(i)) // исправление
             while (history.length() > 0) history.remove(0)
             for (i in 0 until newHistory.length()) history.put(newHistory.get(i))
         }
@@ -917,12 +917,12 @@ class MainActivity : AppCompatActivity() {
         val host = "generativelanguage" + ".googleapis.com"
         val url = URL("https://$host/v1beta/models/$modelName:generateContent")
         val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
+            requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key",: apiKey); doOutput = true
         }
         conn.outputStream.use { it.write(payload.toString().toByteArray()) }
         val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
         val respText = stream.bufferedReader().use { it.readText() }
-        if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $respTest")
+        if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $respText")
         return JSONObject(respText)
     }
 }
