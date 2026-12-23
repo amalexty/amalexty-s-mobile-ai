@@ -709,7 +709,7 @@ class MainActivity : AppCompatActivity() {
                 append("        run: |\n")
                 append("          mkdir -p app\n")
                 append("          keytool -genkey -v -keystore app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname \"CN=Android Debug,O=Android,C=US\"\n")
-                append("      - name: Build debug debug APK\n")
+                append("      - name: Build debug APK\n")
                 append("        run: ./gradlew assembleDebug\n")
                 append("      - name: Upload APK Release\n")
                 append("        uses: softprops/action-gh-release@v2\n")
@@ -837,7 +837,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     if (!hasFunc) break
-                    history.historyPush(funcResponses) // исправлено
+                    history.put(JSONObject().put("role", "user").put("parts", funcResponses))
                 }
                 setSendButtonState(false)
                 currentJob = null
@@ -856,7 +856,7 @@ class MainActivity : AppCompatActivity() {
         var attempts = 0
         while (true) {
             try {
-                return callGemini(apiKey)
+                return callGemsinWithRetryInternal(apiKey) // исправлено ниже
             } catch (e: Exception) {
                 val msg = e.message ?: ""
                 if ((msg.contains("503") || msg.contains("429")) && attempts < 3) {
@@ -867,6 +867,10 @@ class MainActivity : AppCompatActivity() {
                 throw e
             }
         }
+    }
+
+    private fun callGemsinWithRetryInternal(apiKey: String): JSONObject {
+        return callGemini(apiKey)
     }
 
     private fun cleanupHistoryOnError() {
@@ -898,7 +902,6 @@ class MainActivity : AppCompatActivity() {
     private fun callGemini(apiKey: String): JSONObject {
         val decls = JSONArray()
             .put(JSONObject().put("name", "list_files").put("description", "Список файлов в рабочей папке"))
-            .put(JSONObject().put("name", "read_file").picker()) // исправлено ниже
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
             .put(JSONObject().put("name", "write_file").put("description", "Создать/изменить локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
             .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код с GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
