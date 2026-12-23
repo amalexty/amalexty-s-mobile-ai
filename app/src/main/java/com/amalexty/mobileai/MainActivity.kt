@@ -128,13 +128,13 @@ class MainActivity : AppCompatActivity() {
 
         val root = LinearLayout(this).apply { 
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF0D0D0F.toInt()) 
+            setBackgroundColor(0xFF0E0E10.toInt()) 
         }
         
         val topBar = LinearLayout(this).apply { 
             orientation = LinearLayout.HORIZONTAL
             setPadding(28, 24, 28, 24)
-            setBackgroundColor(0xFF141416.toInt())
+            setBackgroundColor(0xFF1F2024.toInt())
             gravity = Gravity.CENTER_VERTICAL
         }
 
@@ -143,13 +143,13 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val titleLabel = TextView(this).apply {
-            setText("Mobile AI • OLED Pro")
-            setTextColor(0xFFFFFFFF.toInt())
+            setText("Mobile AI • MD3 Pro")
+            setTextColor(0xFFF1F3F4.toInt())
             textSize = 18f
             setTypeface(null, android.graphics.Typeface.BOLD)
         }
         statusLabel = TextView(this).apply {
-            setTextColor(0xFF8E8E93.toInt())
+            setTextColor(0xFF9AA0A6.toInt())
             textSize = 12.5f
         }
         updateStatus()
@@ -159,11 +159,11 @@ class MainActivity : AppCompatActivity() {
         val btnMenu = Button(this).apply {
             setText("⋮")
             textSize = 22f
-            setTextColor(0xFFE5E5EA.toInt())
+            setTextColor(0xFFF1F3F4.toInt())
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 20f
-                setColor(0xFF222226.toInt())
+                setColor(0xFF2D2F36.toInt())
             }
             layoutParams = LinearLayout.LayoutParams(110, 110)
             setOnClickListener { view ->
@@ -205,7 +205,7 @@ class MainActivity : AppCompatActivity() {
         }
         scrollView = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-            setBackgroundColor(0xFF0D0D0F.toInt())
+            setBackgroundColor(0xFF0E0E10.toInt())
             addView(messagesContainer)
         }
 
@@ -218,8 +218,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         attachmentLabel = TextView(this).apply {
-            setTextColor(0xFF34C759.toInt())
-            setBackgroundColor(0xFF1C1C1E.toInt())
+            setTextColor(0xFF8AB4F8.toInt())
+            setBackgroundColor(0xFF1C1E22.toInt())
             setPadding(28, 18, 28, 18)
             textSize = 13.5f
             visibility = View.GONE
@@ -233,19 +233,19 @@ class MainActivity : AppCompatActivity() {
 
         val bottomBar = LinearLayout(this).apply { 
             orientation = LinearLayout.HORIZONTAL
-            setPadding(16, 16, 16, 16)
-            setBackgroundColor(0xFF141416.toInt())
+            setPadding(16, 12, 16, 12)
+            setBackgroundColor(0xFF1F2024.toInt())
             gravity = Gravity.CENTER_VERTICAL 
         }
 
         val btnAttach = Button(this).apply {
             setText("📎")
             textSize = 20f
-            setTextColor(0xFFE5E5EA.toInt())
+            setTextColor(0xFFF1F3F4.toInt())
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 22f
-                setColor(0xFF222226.toInt())
+                cornerRadius = 24f
+                setColor(0xFF2D2F36.toInt())
             }
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 0)
@@ -255,22 +255,24 @@ class MainActivity : AppCompatActivity() {
 
         val inputBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 26f
-            setColor(0xFF222226.toInt())
+            cornerRadius = 28f
+            setColor(0xFF1B1C20.toInt())
+            setStroke(2, 0xFF2E3038.toInt())
         }
         
         inputEdit = EditText(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, 110, 1.0f).apply {
                 setMargins(12, 0, 12, 0)
             }
             hint = "Спросите агента..."
-            setHintTextColor(0xFF8E8E93.toInt())
-            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF9AA0A6.toInt())
+            setTextColor(0xFFF1F3F4.toInt())
             background = inputBg
-            setPadding(28, 20, 28, 20)
-            textSize = 15f
+            setPadding(28, 0, 28, 0)
+            textSize = 15.5f
             isFocusable = true
             isFocusableInTouchMode = true
+            gravity = Gravity.CENTER_VERTICAL
         }
 
         btnSend = Button(this).apply {
@@ -279,8 +281,8 @@ class MainActivity : AppCompatActivity() {
             setTextColor(0xFFFFFFFF.toInt())
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 26f
-                setColor(0xFF0A84FF.toInt())
+                cornerRadius = 28f
+                setColor(0xFF8AB4F8.toInt())
             }
             layoutParams = LinearLayout.LayoutParams(110, 110)
             setOnClickListener { 
