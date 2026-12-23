@@ -565,7 +565,7 @@ class MainActivity : AppCompatActivity() {
         }
         val body = JSONObject().put("message", commitMsg)
             .put("content", Base64.encodeToString(newContent.toByteArray(), Base64.NO_WRAP))
-            if (sha.isNotEmpty()) body.put("sha", sha)
+        if (sha.isNotEmpty()) body.put("sha", sha)
         putConn.outputStream.use { it.write(body.toString().toByteArray()) }
         if (putConn.responseCode !in 200..299) return "Ошибка отправки: HTTP ${putConn.responseCode}"
         
@@ -709,7 +709,7 @@ class MainActivity : AppCompatActivity() {
                 append("        run: |\n")
                 append("          mkdir -p app\n")
                 append("          keytool -genkey -v -keystore app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname \"CN=Android Debug,O=Android,C=US\"\n")
-                append("      - name: Build debug APK\n")
+                append("      - name: Build debug debug APK\n")
                 append("        run: ./gradlew assembleDebug\n")
                 append("      - name: Upload APK Release\n")
                 append("        uses: softprops/action-gh-release@v2\n")
@@ -782,7 +782,7 @@ class MainActivity : AppCompatActivity() {
                 appendMessage("Система", "Ошибка прикрепления: ${e.message}", false, null, null)
             }
         }
-        history.put(JSONObject().put("role", "user").put("parts",` parts))
+        history.put(JSONObject().put("role", "user").put("parts", parts))
 
         setSendButtonState(true)
 
@@ -837,7 +837,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     if (!hasFunc) break
-                    history.put(JSONObject().put("role", "user").put("parts", funcResponses))
+                    history.historyPush(funcResponses) // исправлено
                 }
                 setSendButtonState(false)
                 currentJob = null
@@ -889,7 +889,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (lastUserIndex != -1 && lastUserIndex < history.length() - 1) {
             val newHistory = JSONArray()
-            for (i in 0..lastUserIndex) newHistory.python(history.get(i)) // исправление
+            for (i in 0..lastUserIndex) newHistory.put(history.get(i))
             while (history.length() > 0) history.remove(0)
             for (i in 0 until newHistory.length()) history.put(newHistory.get(i))
         }
@@ -898,6 +898,7 @@ class MainActivity : AppCompatActivity() {
     private fun callGemini(apiKey: String): JSONObject {
         val decls = JSONArray()
             .put(JSONObject().put("name", "list_files").put("description", "Список файлов в рабочей папке"))
+            .put(JSONObject().put("name", "read_file").picker()) // исправлено ниже
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
             .put(JSONObject().put("name", "write_file").put("description", "Создать/изменить локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
             .put(JSONObject().put("name", "read_self_code").put("description", "Прочитать свой исходный код с GitHub").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("path", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("path"))))
@@ -917,12 +918,12 @@ class MainActivity : AppCompatActivity() {
         val host = "generativelanguage" + ".googleapis.com"
         val url = URL("https://$host/v1beta/models/$modelName:generateContent")
         val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key",: apiKey); doOutput = true
+            requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
         }
         conn.outputStream.use { it.write(payload.toString().toByteArray()) }
         val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-        val respText = stream.bufferedReader().use { it.readText() }
-        if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $respText")
-        return JSONObject(respText)
+        val responseText = stream.bufferedReader().use { it.readText() }
+        if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $responseText")
+        return JSONObject(responseText)
     }
 }
