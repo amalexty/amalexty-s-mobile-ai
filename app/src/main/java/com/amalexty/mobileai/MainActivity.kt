@@ -663,6 +663,14 @@ class MainActivity : AppCompatActivity() {
                 this.text = text
                 setTextColor(0xFFEEEEEE.toInt())
                 textSize = 15f
+                setTextIsSelectable(true)
+                setOnLongClickListener {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    val clip = android.content.ClipData.newPlainText("Сообщение AI", text)
+                    clipboard.setPrimaryClip(clip)
+                    Toast.makeText(this@MainActivity, "Текст скопирован в буфер обмена", Toast.LENGTH_SHORT).show()
+                    true
+                }
             }
             bubble.addView(tv)
         }
