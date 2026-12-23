@@ -291,20 +291,18 @@ class AdvancedAssistantCore:
         if "аватар" in clean_q or "персонаж" in clean_q or "иконка" in clean_q or "био" in clean_q:
             yield json.dumps({"event": "status", "text": "🎭 Настраиваю аватар ассистента..."}, ensure_ascii=False) + "\n"
             await asyncio.sleep(0.3)
-            if "кот" in clean_q:
-                res = self.execute_tool("set_avatar", {"avatar": "cat"})
-            elif "маг" in clean_q or "волшебник" in clean_q:
+            if "маг" in clean_q or "волшебник" in clean_q:
                 res = self.execute_tool("set_avatar", {"avatar": "wizard"})
             elif "агент" in clean_q or "детектив" in clean_q or "007" in clean_q:
                 res = self.execute_tool("set_avatar", {"avatar": "detective"})
-            elif "аниме" in clean_q or "тян" in clean_q or "тян" in clean_q:
+            elif "аниме" in clean_q or "тян" in clean_q:
                 res = self.execute_tool("set_avatar", {"avatar": "anime"})
             elif "робот" in clean_q:
                 res = self.execute_tool("set_avatar", {"avatar": "robot"})
             else:
                 avatars_list = "\n".join([f"{v['icon']} **{v['name']}** (`{k}`) — {v['bio']}" for k, v in self.personalization.avatars.items()])
                 cur_a = self.personalization.get_current_avatar_dict()
-                res = f"🎭 **Доступные аватары и био:**\n{avatars_list}\n\nТекущий аватар: {cur_a['icon']} **{cur_a['name']}** ({cur_a['bio']}). Напиши «поставь аватар кот» или «аватар аниме» для смены!"
+                res = f"🎭 **Доступные аватары и био:**\n{avatars_list}\n\nТекущий аватар: {cur_a['icon']} **{cur_a['name']}** ({cur_a['bio']}). Напиши «поставь аватар маг» или «аватар аниме» для смены!"
             
             yield json.dumps({"event": "chunk", "text": res}, ensure_ascii=False) + "\n"
             self.manage_context(user_query, "user")
