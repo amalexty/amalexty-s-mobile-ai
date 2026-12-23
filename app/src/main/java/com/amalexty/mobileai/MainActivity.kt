@@ -164,7 +164,7 @@ class MainActivity : AppCompatActivity() {
         }
         updateStatus()
 
-        val trafficMeter = TextView(this).apply {
+        trafficMeter = TextView(this).apply {
             setText("⚡ Трафик: 0 КБ | Модель: Gemini-Pro")
             setTextColor(0xFF8AB4F8.toInt())
             textSize = 11f
