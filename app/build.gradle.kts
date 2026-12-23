@@ -9,7 +9,7 @@ android {
         applicationId = "com.amalexty.mobileai"
         minSdk = 26
         targetSdk = 34
-        versionCode = 11
+        versionCode = 25
         versionName = "1.11"
     }
     signingConfigs {
