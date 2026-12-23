@@ -2248,6 +2248,8 @@ class MainActivity : AppCompatActivity() {
         saveHistory()
 
         setSendButtonState(true)
+        showThinkingBubble("✦ Думаю над ответом...")
+
         currentJob = CoroutineScope(Dispatchers.Main).launch {
             try {
                 var parallelAgentsCalls = 0
@@ -2269,6 +2271,8 @@ class MainActivity : AppCompatActivity() {
                             val fn = fc.getString("name")
                             val args = fc.optJSONObject("args") ?: JSONObject()
                             
+                            updateThinkingBubble("⚙️ Выполняю: $fn...")
+
                             val toolOut = withContext(Dispatchers.IO) {
                                 val k = getApiKeysList().firstOrNull() ?: ""
                                 when (fn) {
@@ -2328,6 +2332,7 @@ class MainActivity : AppCompatActivity() {
                     setOnClickListener { sendMessage(lastUserText, lastUserUri, lastUserMime) }
                 })
             } finally {
+                hideThinkingBubble()
                 setSendButtonState(false)
             }
         }
