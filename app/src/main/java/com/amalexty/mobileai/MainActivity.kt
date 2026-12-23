@@ -1486,6 +1486,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+        private fun installLatestApk(): String {
+        val apk = lastDownloadedApk ?: File(cacheDir, "update.apk").let { if (it.exists()) it else null }
+            ?: cacheDir.listFiles()?.firstOrNull { it.name.endsWith(".apk") }
+        if (apk != null && apk.exists()) {
+            runOnUiThread { promptApkInstall(apk, "Установка APK") }
+            return "Открываю установщик для APK: ${apk.name}"
+        }
+        return "Скачанный APK-файл не найден. Сначала выполните сборку или скачайте обновление."
+    }
+
     private fun buildExternalApk(repoName: String, filesJsonStr: String): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
