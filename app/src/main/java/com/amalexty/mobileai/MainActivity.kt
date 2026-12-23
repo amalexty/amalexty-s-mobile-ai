@@ -505,30 +505,29 @@ class MainActivity : AppCompatActivity() {
                     if (conn.responseCode in 200..299) {
                         val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
                         val runs = json.getJSONArray("workflow_runs")
-                        if (runs.length() > 0) {
-                            val run = runs.getJSONObject(0)
-                            val status = run.getString("status")
-                            val conclusion = run.optString("conclusion", "")
-                            if (status == "completed") {
-                                if (conclusion == "success") {
-                                    withContext(Dispatchers.Main) {
-                                        val builder = AlertDialog.Builder(this@MainActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                                        builder.setTitle("✨ Обновление готово!")
-                                        builder.setMessage("Новый APK успешно собран на GitHub. Установить обновление сейчас?")
-                                        builder.setPositiveButton("Установить") { _, _ ->
-                                            downloadAndInstallUpdate()
-                                        }
-                                        builder.setNegativeButton("Позже", null)
-                                        builder.show()
+                        val run = if (runs.length() > 0) runs.getJSONObject(0) else null
+                        val status = run?.optString("status", "") ?: ""
+                        val conclusion = run?.optString("conclusion", "") ?: ""
+                        
+                        if (status == "completed") {
+                            if (conclusion == "success") {
+                                withContext(Dispatchers.Main) {
+                                    val builder = AlertDialog.Builder(this@MainActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                                    builder.setTitle("✨ Обновление готово!")
+                                    builder.setMessage("Новый APK успешно собран на GitHub. Установить обновление сейчас?")
+                                    builder.setPositiveButton("Установить") { _, _ ->
+                                        downloadAndInstallUpdate()
                                     }
-                                } else {
-                                    val err = getLatestBuildError()
-                                    withContext(Dispatchers.Main) {
-                                        appendMessage("Система", "❌ Ошибка сборки на GitHub:\n$err", false, null, null)
-                                    }
+                                    builder.setNegativeButton("Позже", null)
+                                    builder.show()
                                 }
-                                break
+                            } else {
+                                val err = getLatestBuildError()
+                                withContext(Dispatchers.Main) {
+                                    appendMessage("Система", "❌ Ошибка сборки на GitHub:\n$err", false, null, null)
+                                }
                             }
+                            break
                         }
                     }
                 } catch (_: Exception) {}
@@ -570,7 +569,6 @@ class MainActivity : AppCompatActivity() {
         putConn.outputStream.use { it.write(body.toString().toByteArray()) }
         if (putConn.responseCode !in 200..299) return "Ошибка отправки: HTTP ${putConn.responseCode}"
         
-        // Запускаем фоновый мониторинг сборки после успешного изменения кода
         watchBuildAndNotify()
 
         return "Код обновлен! Запущена авто-сборка. Как только APK будет готов, появится окно установки."
@@ -881,7 +879,7 @@ class MainActivity : AppCompatActivity() {
                     var hasText = false
                     for (p in 0 until parts.length()) {
                         if (parts.optJSONObject(p)?.has("text") == true) {
-                            hasText = true
+                            hasTest = true
                             break
                         }
                     }
@@ -912,7 +910,7 @@ class MainActivity : AppCompatActivity() {
         val modelName = prefs.getString("gemini_model", "gemini-1.5-flash") ?: "gemini-1.5-flash"
 
         val payload = JSONObject()
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Ты автономный ИИ-разработчик на Android. Ты можешь работать с локальными файлами, а также улучшать и переписывать сам себя через read_self_code и update_self_code."))))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Thou art an autonomous Android AI developer. You can read/write local files and update your own source code via read_self_code and update_self_code."))))
             .put("contents", history)
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
@@ -924,7 +922,7 @@ class MainActivity : AppCompatActivity() {
         conn.outputStream.use { it.write(payload.toString().toByteArray()) }
         val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
         val respText = stream.bufferedReader().use { it.readText() }
-        if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $respText")
+        if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $respTest")
         return JSONObject(respText)
     }
 }
