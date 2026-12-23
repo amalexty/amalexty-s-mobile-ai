@@ -1620,6 +1620,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    }
     private fun getUserLogin(ghToken: String): String {
         try {
             val h = "api.github" + ".com"
