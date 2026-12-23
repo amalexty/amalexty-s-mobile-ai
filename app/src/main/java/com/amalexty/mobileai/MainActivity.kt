@@ -1339,7 +1339,9 @@ class MainActivity : AppCompatActivity() {
         val bubble = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(26, 16, 26, 14)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                width = LinearLayout.LayoutParams.WRAP_CONTENT
+            }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 if (isUser) {
@@ -1438,19 +1440,18 @@ class MainActivity : AppCompatActivity() {
             }
 
             if (text.isNotEmpty()) {
+                val formattedText = text.replace(Regex("\\*\\*(.+?)\\*\\*"), "<b>$1</b>").replace("\n", "<br>")
                 val tv = TextView(this).apply {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                        this.text = android.text.Html.fromHtml(
-                            text.replace("\n", "<br>"), 
-                            android.text.Html.FROM_HTML_MODE_COMPACT
-                        )
+                        this.text = android.text.Html.fromHtml(formattedText, android.text.Html.FROM_HTML_MODE_LEGACY)
                     } else {
                         @Suppress("DEPRECATION")
-                        this.text = android.text.Html.fromHtml(text.replace("\n", "<br>"))
+                        this.text = android.text.Html.fromHtml(formattedText)
                     }
                     setTextColor(0xFFFFFFFF.toInt())
                     textSize = 15.5f
                     setTextIsSelectable(false)
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 }
                 bubble.addView(tv)
             }
