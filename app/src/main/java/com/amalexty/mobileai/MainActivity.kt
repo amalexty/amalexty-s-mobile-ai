@@ -205,7 +205,9 @@ class MainActivity : AppCompatActivity() {
             textSize = 20f
             setTextColor(0xFFFFFFFF.toInt())
             setBackgroundColor(Color.TRANSPARENT)
-            layoutParams = LinearLayout.LayoutParams(110, 110)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(130, 110)
             setOnClickListener { pickFileLauncher.launch("*/*") }
         }
 
@@ -261,8 +263,6 @@ class MainActivity : AppCompatActivity() {
         root.addView(attachmentLabel)
         root.addView(bottomBar)
         setContentView(root)
-
-        appendMessage("ИИ", "⚡ Универсальный суперагент активирован!", false, null, null)
     }
 
     private fun createNotificationChannel() {
