@@ -1503,6 +1503,7 @@ class MainActivity : AppCompatActivity() {
         setSendButtonState(true)
         currentJob = CoroutineScope(Dispatchers.Main).launch {
             try {
+                var parallelAgentsCalls = 0
                 var keepGoing = true
                 while (keepGoing) {
                     val res = withContext(Dispatchers.IO) { callGeminiWithKeyPool() }
@@ -1520,7 +1521,7 @@ class MainActivity : AppCompatActivity() {
                             val fc = p.getJSONObject("functionCall")
                             val fn = fc.getString("name")
                             val args = fc.optJSONObject("args") ?: JSONObject()
-                            appendMessage("Система", "[Действие: $fn]", false, null, null)
+                            
                             val toolOut = withContext(Dispatchers.IO) {
                                 val k = getApiKeysList().firstOrNull() ?: ""
                                 when (fn) {
@@ -1549,11 +1550,19 @@ class MainActivity : AppCompatActivity() {
                                     "install_latest_apk" -> installLatestApk()
                                     "run_ffmpeg" -> runFfmpeg(args.getString("cmd"), args.getString("input_file"), args.getString("output_file"))
                                     "build_external_apk" -> buildExternalApk(args.getString("repo_name"), args.getString("files_json"))
-                                    "run_parallel_agents" -> runParallelAgents(args.getString("tasks_json"))
+                                    "run_parallel_agents" -> {
+                                        if (parallelAgentsCalls >= 1) {
+                                            "Ошибка: подагенты уже запускались в этом запросе. Выполни дальнейшие действия напрямую своими инструментами без повторного вызова run_parallel_agents."
+                                        } else {
+                                            parallelAgentsCalls++
+                                            runParallelAgents(args.getString("tasks_json"))
+                                        }
+                                    }
                                     "send_notification" -> sendNotification(args.getString("title"), args.getString("message"))
                                     else -> "Неизвестный инструмент: $fn"
                                 }
                             }
+                            appendMessage("Система", "[Действие: $fn]", false, null, null)
                             history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(
                                 JSONObject().put("functionResponse", JSONObject().put("name", fn).put("response", JSONObject().put("result", toolOut)))
                             )))
