@@ -70,12 +70,15 @@ class MainActivity : AppCompatActivity() {
     private var thinkingTimerJob: Job? = null
     private var thinkingSeconds = 0
 
+    private var thinkingStartTime = 0L
+
     private fun showThinkingBubble(initialStatus: String) {
         runOnUiThread {
             if (thinkingBubbleView != null) {
                 thinkingStatusText?.setText(initialStatus)
                 return@runOnUiThread
             }
+            thinkingStartTime = System.currentTimeMillis()
             thinkingSeconds = 0
             val wrapper = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -87,13 +90,13 @@ class MainActivity : AppCompatActivity() {
 
             val bubble = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(24, 18, 24, 18)
+                setPadding(26, 18, 26, 18)
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = 36f
-                    setColor(0xFF1A1D24.toInt())
-                    setStroke(2, 0xFF26282E.toInt())
+                    setColor(0xFF1C1F26.toInt())
+                    setStroke(2, 0xFF3B4254.toInt())
                 }
             }
 
@@ -105,11 +108,11 @@ class MainActivity : AppCompatActivity() {
             val spark = TextView(this).apply {
                 setText("✦")
                 setTextColor(0xFF8AB4F8.toInt())
-                textSize = 16f
-                setPadding(0, 0, 12, 0)
+                textSize = 17f
+                setPadding(0, 0, 14, 0)
             }
-            thinkingAnimator = android.animation.ObjectAnimator.ofFloat(spark, "alpha", 1f, 0.2f).apply {
-                duration = 800
+            thinkingAnimator = android.animation.ObjectAnimator.ofFloat(spark, "alpha", 0.35f, 1.0f).apply {
+                duration = 700
                 repeatMode = android.animation.ValueAnimator.REVERSE
                 repeatCount = android.animation.ValueAnimator.INFINITE
                 start()
@@ -122,9 +125,9 @@ class MainActivity : AppCompatActivity() {
             }
 
             thinkingTimerText = TextView(this).apply {
-                setText(" (0с)")
+                setText(" (0 сек)")
                 setTextColor(0xFF9AA0A6.toInt())
-                textSize = 13f
+                textSize = 13.5f
             }
 
             row.addView(spark)
@@ -139,9 +142,13 @@ class MainActivity : AppCompatActivity() {
             thinkingTimerJob?.cancel()
             thinkingTimerJob = scope.launch(Dispatchers.Main) {
                 while (true) {
-                    delay(1000)
-                    thinkingSeconds++
-                    thinkingTimerText?.setText(" (${thinkingSeconds}с)")
+                    delay(500)
+                    val elapsedSec = ((System.currentTimeMillis() - thinkingStartTime) / 1000).toInt()
+                    thinkingSeconds = elapsedSec
+                    thinkingTimerText?.setText(" ($elapsedSec сек)")
+                    buildStatusMeter.setText("⚡ Генерирую ответ ($elapsedSec сек)...")
+                    buildStatusMeter.setTextColor(0xFF8AB4F8.toInt())
+                    (buildStatusMeter.background as? GradientDrawable)?.setColor(0x338AB4F8.toInt())
                 }
             }
         }
@@ -165,6 +172,9 @@ class MainActivity : AppCompatActivity() {
                 thinkingStatusText = null
                 thinkingTimerText = null
             }
+            buildStatusMeter.setText("🟢 Статус: Готов к работе")
+            buildStatusMeter.setTextColor(0xFF34A853.toInt())
+            (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
         }
     }
     
