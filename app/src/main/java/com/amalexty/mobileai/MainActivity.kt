@@ -1234,6 +1234,9 @@ class MainActivity : AppCompatActivity() {
         
         appendMessage("Вы", text.ifEmpty { "[Медиафайл]" }, true, mediaUri, mimeType)
 
+        // Восстанавливаем фокус и курсор на поле ввода
+        inputEdit.requestFocus()
+
         val parts = JSONArray()
         if (text.isNotEmpty()) parts.put(JSONObject().put("text", text))
         if (mediaUri != null && mimeType != null) {
