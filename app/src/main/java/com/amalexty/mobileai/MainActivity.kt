@@ -61,9 +61,110 @@ class MainActivity : AppCompatActivity() {
     private var currentJob: Job? = null
     private var watchJob: Job? = null
 
-    private var lastDownloadedApk: File? = null
-    private var keyIndex = 0
-    private var currentProject = "Основной"
+    private var thinkingBubbleView: View? = null
+    private var thinkingStatusText: TextView? = null
+    private var thinkingTimerText: TextView? = null
+    private var thinkingAnimator: android.animation.ObjectAnimator? = null
+    private var thinkingTimerJob: Job? = null
+    private var thinkingSeconds = 0
+
+    private fun showThinkingBubble(initialStatus: String) {
+        runOnUiThread {
+            if (thinkingBubbleView != null) {
+                thinkingStatusText?.setText(initialStatus)
+                return@runOnUiThread
+            }
+            thinkingSeconds = 0
+            val wrapper = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    setMargins(0, 10, 0, 10)
+                }
+                gravity = Gravity.START
+            }
+
+            val bubble = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(24, 18, 24, 18)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 36f
+                    setColor(0xFF1A1D24.toInt())
+                    setStroke(2, 0xFF26282E.toInt())
+                }
+            }
+
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+
+            val spark = TextView(this).apply {
+                setText("✦")
+                setTextColor(0xFF8AB4F8.toInt())
+                textSize = 16f
+                setPadding(0, 0, 12, 0)
+            }
+            thinkingAnimator = android.animation.ObjectAnimator.ofFloat(spark, "alpha", 1f, 0.2f).apply {
+                duration = 800
+                repeatMode = android.animation.ValueAnimator.REVERSE
+                repeatCount = android.animation.ValueAnimator.INFINITE
+                start()
+            }
+
+            thinkingStatusText = TextView(this).apply {
+                setText(initialStatus)
+                setTextColor(0xFFE3E3E8.toInt())
+                textSize = 14.5f
+            }
+
+            thinkingTimerText = TextView(this).apply {
+                setText(" (0с)")
+                setTextColor(0xFF9AA0A6.toInt())
+                textSize: Float = 13f
+            }
+
+            row.addView(spark)
+            row.addView(thinkingStatusText)
+            row.addView(thinkingTimerText)
+            bubble.addView(row)
+            wrapper.addView(bubble)
+            messagesContainer.addView(wrapper)
+            thinkingBubbleView = wrapper
+            scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
+
+            thinkingTimerJob?.cancel()
+            thinkingTimerJob = scope.launch(Dispatchers.Main) {
+                while (true) {
+                    delay(1000)
+                    thinkingSeconds++
+                    thinkingTimerText?.setText(" (${thinkingSeconds}с)")
+                }
+            }
+        }
+    }
+
+    private fun updateThinkingBubble(status: String) {
+        runOnUiThread {
+            thinkingStatusText?.setText(status)
+        }
+    }
+
+    private fun hideThinkingBubble() {
+        runOnUiThread {
+            thinkingAnimator?.cancel()
+            thinkingAnimator = null
+            thinkingTimerJob?.cancel()
+            thinkingTimerJob = null
+            if (thinkingBubbleView != null) {
+                messagesContainer.removeView(thinkingBubbleView)
+                thinkingBubbleView = null
+                thinkingStatusText = null
+                thinkingTimerText = null
+            }
+        }
+    }
     
     // Категории сетевого трафика
     private var trafficAiBytes = 0L
