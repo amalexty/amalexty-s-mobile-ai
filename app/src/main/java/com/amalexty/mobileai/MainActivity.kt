@@ -62,8 +62,9 @@ class MainActivity : AppCompatActivity() {
     private var watchJob: Job? = null
 
     private var lastDownloadedApk: File? = null
-
     private var keyIndex = 0
+    private var totalBytesTransferred = 0L
+    private lateinit var trafficMeter: TextView
 
     private val AGENT_CONSTITUTION = """ПЕРЕД КАЖДЫМ ОТВЕТОМ СВЕРЯЙСЯ С ЭТИМИ ЗАКОНАМИ. На любую задачу по анализу, поиску, написанию или починке кода ВСЕГДА вызывай run_parallel_agents, распределяя работу между Кодером и Ресерчером-QA, а сам как Архитектор-Контролер проверяй код до сборки.
 
