@@ -130,13 +130,23 @@ class MainActivity : AppCompatActivity() {
             if (f.exists()) lastDownloadedApk = f
         }
 
-        val savedHistoryStr = prefs.getString("chat_history", "[]") ?: "[]"
+        currentProject = prefs.getString("current_project", "Основной") ?: "Основной"
+        val savedHistoryStr = prefs.getString("chat_history_$currentProject", null) 
+            ?: prefs.getString("chat_history", "[]") ?: "[]"
         try {
             val savedArr = JSONArray(savedHistoryStr)
             for (i in 0 until savedArr.length()) {
                 history.put(savedArr.getJSONObject(i))
             }
         } catch (_: Exception) {}
+
+        // Восстановление трафика
+        trafficAiBytes = prefs.getLong("tr_ai_bytes", 0L)
+        trafficAiRequests = prefs.getInt("tr_ai_reqs", 0)
+        trafficGhBytes = prefs.getLong("tr_gh_bytes", 0L)
+        trafficGhRequests = prefs.getInt("tr_gh_reqs", 0)
+        trafficMediaBytes = prefs.getLong("tr_media_bytes", 0L)
+        trafficMediaRequests = prefs.getInt("tr_media_reqs", 0)
 
         createNotificationChannel()
         if (Build.VERSION.SDK_INT >= 33) {
@@ -173,8 +183,15 @@ class MainActivity : AppCompatActivity() {
         }
         updateStatus()
 
+        val chipsBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, 4, 0, 0)
+            }
+        }
+
         trafficMeter = TextView(this).apply {
-            setText("⚡ Трафик: 0 КБ | Модель: Gemini-3.8-Flash")
+            setText("⚡ Трафик: 0 КБ")
             setTextColor(0xFF8AB4F8.toInt())
             textSize = 11f
             background = GradientDrawable().apply {
@@ -182,11 +199,34 @@ class MainActivity : AppCompatActivity() {
                 cornerRadius = 12f
                 setColor(0x338AB4F8.toInt())
             }
-            setPadding(12, 4, 12, 4)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(0, 4, 0, 0)
-            }
+            setPadding(14, 6, 14, 6)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showTrafficDialog() }
         }
+
+        val curModel = prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+        val modelMeter = TextView(this).apply {
+            setText("🤖 $curModel")
+            setTextColor(0xFFD2E3FC.toInt())
+            textSize = 11f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 12f
+                setColor(0x33A8C7FA.toInt())
+            }
+            setPadding(14, 6, 14, 6)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(10, 0, 0, 0)
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showModelSelectionDialog(this) }
+        }
+
+        chipsBar.addView(trafficMeter)
+        chipsBar.addView(modelMeter)
+        updateTrafficDisplay()
 
         buildStatusMeter = TextView(this).apply {
             setText("🟢 Статус: Готов к работе")
@@ -205,7 +245,7 @@ class MainActivity : AppCompatActivity() {
 
         titleContainer.addView(titleLabel)
         titleContainer.addView(statusLabel)
-        titleContainer.addView(trafficMeter)
+        titleContainer.addView(chipsBar)
         titleContainer.addView(buildStatusMeter)
 
         val btnMenu = Button(this).apply {
@@ -220,6 +260,7 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(110, 110)
             setOnClickListener { view ->
                 val popup = PopupMenu(this@MainActivity, view)
+                popup.menu.add("📁 Проекты")
                 popup.menu.add("Новый чат")
                 popup.menu.add("Выбрать папку")
                 popup.menu.add("Предпросмотр (Тест)")
@@ -229,10 +270,12 @@ class MainActivity : AppCompatActivity() {
                 popup.menu.add("Обновить приложение")
                 popup.setOnMenuItemClickListener { item ->
                     when (item.title) {
+                        "📁 Проекты" -> { showProjectsDialog(); true }
                         "Новый чат" -> {
                             while (history.length() > 0) history.remove(0)
                             messagesContainer.removeAllViews()
-                            appendMessage("Система", "Чат очищен. Новый диалог начат.", false, null, null)
+                            saveHistory()
+                            appendMessage("Система", "Чат проекта '$currentProject' очищен. Новый диалог начат.", false, null, null)
                             true
                         }
                         "Выбрать папку" -> { pickFolder.launch(null); true }
