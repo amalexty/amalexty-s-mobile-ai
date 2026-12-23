@@ -934,7 +934,7 @@ class MainActivity : AppCompatActivity() {
                                     else -> "Неизвестный инструмент: $fn"
                                 }
                             }
-                            history.put(JSONObject().put("role", "function").put("parts", JSONArray().put(
+                            history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(
                                 JSONObject().put("functionResponse", JSONObject().put("name", fn).put("response", JSONObject().put("result", toolOut)))
                             )))
                             saveHistory()
