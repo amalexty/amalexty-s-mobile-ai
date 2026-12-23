@@ -2134,7 +2134,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun saveHistory() {
         try {
-            getSharedPreferences("prefs", MODE_PRIVATE).edit().putString("chat_history", history.toString()).apply()
+            getSharedPreferences("prefs", MODE_PRIVATE).edit()
+                .putString("chat_history_$currentProject", history.toString())
+                .putString("chat_history", history.toString())
+                .apply()
         } catch (_: Exception) {}
     }
 
