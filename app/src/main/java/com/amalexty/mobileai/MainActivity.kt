@@ -42,6 +42,8 @@ import java.util.zip.ZipInputStream
 class MainActivity : AppCompatActivity() {
     private var folderUri: Uri? = null
     private val history = JSONArray()
+    private var currentProject = "Основной"
+    private var lastDownloadedApk: File? = null
     
     private lateinit var messagesContainer: LinearLayout
     private lateinit var scrollView: ScrollView
