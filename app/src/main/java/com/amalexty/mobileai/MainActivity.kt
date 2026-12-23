@@ -491,6 +491,89 @@ class MainActivity : AppCompatActivity() {
         return res
     }
 
+    private fun listRepoFiles(repoName: String, path: String): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val h = "api.github" + ".com"
+        val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
+        try {
+            val urlStr = "https://$h/repos/$targetRepo/contents/$path"
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
+            if (conn.responseCode !in 200..299) return "Ошибка чтения репозитория: HTTP ${conn.responseCode}"
+            val text = conn.inputStream.bufferedReader().use { it.readText() }
+            if (text.trim().startsWith("[")) {
+                val arr = JSONArray(text)
+                val names = mutableListOf<String>()
+                for (i in 0 until arr.length()) {
+                    names.add(arr.getJSONObject(i).getString("name"))
+                }
+                return names.joinToString(", ")
+            } else {
+                return JSONObject(text).getString("name")
+            }
+        } catch (e: Exception) {
+            return "Ошибка listRepoFiles: ${e.message}"
+        }
+    }
+
+    private fun readRepoFile(repoName: String, filePath: String): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val h = "api.github" + ".com"
+        val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
+        try {
+            val urlStr = "https://$h/repos/$targetRepo/contents/$filePath"
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github.raw+json")
+            }
+            if (conn.responseCode !in 200..299) return "Ошибка чтения файла репозитория: HTTP ${conn.responseCode}"
+            return conn.inputStream.bufferedReader().use { it.readText() }
+        } catch (e: Exception) {
+            return "Ошибка readRepoFile: ${e.message}"
+        }
+    }
+
+    private fun updateRepoFile(repoName: String, filePath: String, content: String, commitMsg: String): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val h = "api.github" + ".com"
+        val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
+        try {
+            val urlStr = "https://$h/repos/$targetRepo/contents/$filePath"
+            val getConn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
+            var sha = ""
+            if (getConn.responseCode == 200) {
+                sha = JSONObject(getConn.inputStream.bufferedReader().use { it.readText() }).optString("sha", "")
+            }
+
+            val putConn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "PUT"
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("Content-Type", "application/json")
+                doOutput = true
+            }
+            val body = JSONObject()
+                .put("message", commitMsg)
+                .put("content", Base64.encodeToString(content.toByteArray(), Base64.NO_WRAP))
+            if (sha.isNotEmpty()) {
+                body.put("sha", sha)
+            }
+            putConn.outputStream.use { it.write(body.toString().toByteArray()) }
+            if (putConn.responseCode !in 200..299) {
+                val err = putConn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                return "Ошибка обновления файла репозитория (HTTP ${putConn.responseCode}): $err"
+            }
+            return "Файл $filePath в репозитории $targetRepo успешно обновлен."
+        } catch (e: Exception) {
+            return "Ошибка updateRepoFile: ${e.message}"
+        }
+    }
+
     private fun compressHistoryIfNeeded() {
         if (history.length() > 16) {
             val summaryParts = mutableListOf<String>()
