@@ -441,7 +441,7 @@ class MainActivity : AppCompatActivity() {
 
         val bottomBar = LinearLayout(this).apply { 
             orientation = LinearLayout.HORIZONTAL
-            setPadding(16, 12, 16, 12)
+            setPadding(16, 12, 16, 24)
             setBackgroundColor(0xFF1F2024.toInt())
             gravity = Gravity.CENTER_VERTICAL 
         }
