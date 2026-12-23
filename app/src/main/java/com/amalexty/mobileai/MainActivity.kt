@@ -1057,6 +1057,7 @@ class MainActivity : AppCompatActivity() {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return
         if (ghToken.isEmpty()) { showKeysDialog(); return }
         appendMessage("Система", "Проверка обновлений на GitHub...", false, null, null)
+        sendNotification("Обновление", "Поиск новых версий приложения на GitHub...")
         scope.launch {
             try {
                 val apkFile = withContext(Dispatchers.IO) {
@@ -1079,6 +1080,7 @@ class MainActivity : AppCompatActivity() {
                     dlConn.inputStream.use { inp -> file.outputStream().use { inp.copyTo(it) } }
                     file
                 }
+                sendNotification("Обновление", "Новая версия успешно скачана!")
                 withContext(Dispatchers.Main) {
                     promptApkInstall(apkFile, "Обновление готово к установке")
                 }
