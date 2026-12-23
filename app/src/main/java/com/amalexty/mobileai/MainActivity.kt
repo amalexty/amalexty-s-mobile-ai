@@ -473,9 +473,336 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun showProjectsDialog() {
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val projJson = prefs.getString("projects_list", "[\"Основной\"]") ?: "[\"Основной\"]"
+        val projects = mutableListOf<String>()
+        try {
+            val arr = JSONArray(projJson)
+            for (i in 0 until arr.length()) projects.add(arr.getString(i))
+        } catch (_: Exception) {
+            projects.add("Основной")
+        }
+        if (!projects.contains("Основной")) projects.add(0, "Основной")
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(36, 24, 36, 24)
+            setBackgroundColor(0xFF1B1B1D.toInt())
+        }
+
+        val displayItems = projects.map { if (it == currentProject) "⭐ $it (Текущий)" else "📁 $it" }
+        val listView = ListView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 450)
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_list_item_1, displayItems)
+        }
+
+        val btnNewProject = Button(this).apply {
+            setText("➕ Новый проект")
+            setTextColor(0xFFFFFFFF.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 16f
+                setColor(0xFF0A84FF.toInt())
+            }
+            setPadding(24, 12, 24, 12)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, 16, 0, 0)
+            }
+        }
+
+        box.addView(listView)
+        box.addView(btnNewProject)
+
+        val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("📁 Проекты (${projects.size})")
+            .setView(box)
+            .setPositiveButton("Закрыть", null)
+            .create()
+
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val selected = projects[position]
+            if (selected != currentProject) {
+                switchProject(selected)
+            }
+            dialog.dismiss()
+        }
+
+        btnNewProject.setOnClickListener {
+            dialog.dismiss()
+            val edInput = EditText(this).apply {
+                hint = "Название проекта"
+                setTextColor(0xFFFFFFFF.toInt())
+                setHintTextColor(0xFF888888.toInt())
+            }
+            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("➕ Создать проект")
+                .setView(edInput)
+                .setPositiveButton("Создать") { _, _ ->
+                    val name = edInput.text.toString().trim()
+                    if (name.isNotEmpty() && !projects.contains(name)) {
+                        projects.add(name)
+                        prefs.edit().putString("projects_list", JSONArray(projects).toString()).apply()
+                        switchProject(name)
+                    }
+                }
+                .setNegativeButton("Отмена", null)
+                .show()
+        }
+
+        dialog.show()
+    }
+
+    private fun switchProject(newProjectName: String) {
+        saveHistory()
+        currentProject = newProjectName
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        prefs.edit().putString("current_project", currentProject).apply()
+
+        while (history.length() > 0) history.remove(0)
+        messagesContainer.removeAllViews()
+
+        val savedStr = prefs.getString("chat_history_$currentProject", "[]") ?: "[]"
+        try {
+            val arr = JSONArray(savedStr)
+            for (i in 0 until arr.length()) history.put(arr.getJSONObject(i))
+        } catch (_: Exception) {}
+
+        for (i in 0 until history.length()) {
+            val item = history.optJSONObject(i) ?: continue
+            val role = item.optString("role", "")
+            val parts = item.optJSONArray("parts")
+            if (parts != null && parts.length() > 0) {
+                val p = parts.optJSONObject(0)
+                if (p != null) {
+                    if (p.has("text")) {
+                        val txt = p.getString("text")
+                        if (role == "user") appendMessage("Вы", txt, true, null, null)
+                        else if (role == "model") appendMessage("AI", txt, false, null, null)
+                    } else if (p.has("functionCall")) {
+                        val fn = p.getJSONObject("functionCall").getString("name")
+                        appendMessage("Система", "[Действие: $fn]", false, null, null)
+                    }
+                }
+            }
+        }
+        updateStatus()
+        Toast.makeText(this, "Переключено на проект: $currentProject", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun showTrafficDialog() {
+        fun formatB(b: Long): String {
+            return if (b < 1024 * 1024) String.format("%.1f КБ", b / 1024.0)
+            else String.format("%.2f МБ", b / (1024.0 * 1024.0))
+        }
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(36, 24, 36, 24)
+            setBackgroundColor(0xFF1B1B1D.toInt())
+        }
+
+        val tvStats = TextView(this).apply {
+            setTextColor(0xFFE3E3E8.toInt())
+            textSize = 14f
+            setText(
+                "🤖 Gemini AI (Запросы и ответы):\n" +
+                "  • Трафик: ${formatB(trafficAiBytes)}\n" +
+                "  • Запросов: $trafficAiRequests\n\n" +
+                "🐙 GitHub API (Код и релизы APK):\n" +
+                "  • Трафик: ${formatB(trafficGhBytes)}\n" +
+                "  • Запросов: $trafficGhRequests\n\n" +
+                "🌐 Веб-поиск и медиа:\n" +
+                "  • Трафик: ${formatB(trafficMediaBytes)}\n" +
+                "  • Запросов: $trafficMediaRequests\n\n" +
+                "📊 Всего расхода сети: ${formatB(trafficAiBytes + trafficGhBytes + trafficMediaBytes)}"
+            )
+        }
+
+        val btnReset = Button(this).apply {
+            setText("Сбросить счетчик")
+            setTextColor(0xFFFF453A.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 16f
+                setColor(0xFF2C2C2E.toInt())
+            }
+            setPadding(24, 12, 24, 12)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, 20, 0, 0)
+            }
+        }
+
+        box.addView(tvStats)
+        box.addView(btnReset)
+
+        val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("⚡ Детализация трафика")
+            .setView(box)
+            .setPositiveButton("Закрыть", null)
+            .create()
+
+        btnReset.setOnClickListener {
+            trafficAiBytes = 0L; trafficAiRequests = 0
+            trafficGhBytes = 0L; trafficGhRequests = 0
+            trafficMediaBytes = 0L; trafficMediaRequests = 0
+            saveTraffic()
+            updateTrafficDisplay()
+            dialog.dismiss()
+            Toast.makeText(this, "Счетчик сброшен", Toast.LENGTH_SHORT).show()
+        }
+
+        dialog.show()
+    }
+
+    private fun showModelSelectionDialog(targetView: TextView) {
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        var selectedModel = prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(36, 24, 36, 24)
+            setBackgroundColor(0xFF1B1B1D.toInt())
+        }
+
+        val models = listOf(
+            Triple("gemini-3.8-flash", "⭐ Рекомендуемая • Flash", "Максимальная скорость, стабильность для кода, мультиагентов и рутины."),
+            Triple("gemini-3.5-flash-lite", "⚡ Сверхлегкая • Lite", "Минимальный расход трафика, быстрый отклик и высокие лимиты."),
+            Triple("gemini-3.8-pro", "🧠 Архитектор • Pro", "Глубокий анализ, сложнейшая логика, возможна повышенная нагрузка.")
+        )
+
+        val statusLabels = mutableMapOf<String, TextView>()
+
+        for (m in models) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(20, 16, 20, 16)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 16f
+                    setColor(if (m.first == selectedModel) 0xFF283244.toInt() else 0xFF242528.toInt())
+                    if (m.first == selectedModel) setStroke(3, 0xFF8AB4F8.toInt())
+                }
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    setMargins(0, 0, 0, 14)
+                }
+                isClickable = true
+                isFocusable = true
+            }
+
+            val tvTitle = TextView(this).apply {
+                setText("${m.second} (${m.first})")
+                setTextColor(0xFFFFFFFF.toInt())
+                textSize = 14.5f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            }
+            val tvDesc = TextView(this).apply {
+                setText(m.third)
+                setTextColor(0xFFB0B3B8.toInt())
+                textSize = 12f
+                setPadding(0, 4, 0, 4)
+            }
+            val tvStatus = TextView(this).apply {
+                setText("⚪ Статус: Не проверялся")
+                setTextColor(0xFF9AA0A6.toInt())
+                textSize = 11.5f
+            }
+            statusLabels[m.first] = tvStatus
+
+            card.addView(tvTitle)
+            card.addView(tvDesc)
+            card.addView(tvStatus)
+
+            card.setOnClickListener {
+                selectedModel = m.first
+                prefs.edit().putString("gemini_model", selectedModel).apply()
+                targetView.setText("🤖 $selectedModel")
+                Toast.makeText(this, "Выбрана модель: $selectedModel", Toast.LENGTH_SHORT).show()
+            }
+
+            box.addView(card)
+        }
+
+        val btnPing = Button(this).apply {
+            setText("🔄 Проверить статус моделей")
+            setTextColor(0xFFFFFFFF.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 16f
+                setColor(0xFF33353A.toInt())
+            }
+            setPadding(24, 12, 24, 12)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+        box.addView(btnPing)
+
+        fun runPing() {
+            val key = getApiKeysList().firstOrNull() ?: ""
+            if (key.isEmpty()) {
+                Toast.makeText(this, "API-ключ не настроен", Toast.LENGTH_SHORT).show()
+                return
+            }
+            for (m in models) {
+                statusLabels[m.first]?.setText("⏳ Проверка пинга...")
+                statusLabels[m.first]?.setTextColor(0xFFFBBC05.toInt())
+            }
+            scope.launch(Dispatchers.IO) {
+                for (m in models) {
+                    val mId = m.first
+                    val t0 = System.currentTimeMillis()
+                    try {
+                        val host = "generativelanguage" + ".googleapis.com"
+                        val url = URL("https://$host/v1beta/models/$mId:generateContent")
+                        val conn = (url.openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            setRequestProperty("Content-Type", "application/json")
+                            setRequestProperty("x-goog-api-key", key)
+                            connectTimeout = 6000
+                            readTimeout = 6000
+                            doOutput = true
+                        }
+                        val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", "ping")))))
+                            .put("generationConfig", JSONObject().put("maxOutputTokens", 1))
+                        conn.outputStream.use { it.write(body.toString().toByteArray()) }
+                        val code = conn.responseCode
+                        val pingMs = System.currentTimeMillis() - t0
+                        withContext(Dispatchers.Main) {
+                            if (code in 200..299) {
+                                statusLabels[mId]?.setText("🟢 Доступна (${pingMs} мс)")
+                                statusLabels[mId]?.setTextColor(0xFF34A853.toInt())
+                            } else if (code == 429 || code == 503) {
+                                statusLabels[mId]?.setText("🟡 Перегружена (HTTP $code)")
+                                statusLabels[mId]?.setTextColor(0xFFFBBC05.toInt())
+                            } else {
+                                statusLabels[mId]?.setText("🔴 Недоступна (HTTP $code)")
+                                statusLabels[mId]?.setTextColor(0xFFFF453A.toInt())
+                            }
+                        }
+                    } catch (e: Exception) {
+                        withContext(Dispatchers.Main) {
+                            statusLabels[mId]?.setText("🔴 Ошибка: ${e.message?.take(25)}")
+                            statusLabels[mId]?.setTextColor(0xFFFF453A.toInt())
+                        }
+                    }
+                }
+            }
+        }
+
+        btnPing.setOnClickListener { runPing() }
+
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("🤖 Выбор Gemini модели")
+            .setView(box)
+            .setPositiveButton("Готово", null)
+            .show()
+
+        runPing()
+    }
+
     private fun showMemoryDialog() {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        val jsonStr = prefs.getString("long_term_memory", "[]") ?: "[]"
+        val jsonStr = prefs.getString("long_term_memory_$currentProject", null)
+            ?: prefs.getString("long_term_memory", "[]") ?: "[]"
         val arr = JSONArray(jsonStr)
         val items = mutableListOf<String>()
         for (i in 0 until arr.length()) {
@@ -494,7 +821,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val btnClearAll = Button(this).apply {
-            setText("Очистить всю память")
+            setText("Очистить память проекта")
             setTextColor(0xFFFF453A.toInt())
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
@@ -511,7 +838,7 @@ class MainActivity : AppCompatActivity() {
         box.addView(btnClearAll)
 
         val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("🧠 Память агента (${items.size} фактов)")
+            .setTitle("🧠 Память проекта '$currentProject' (${items.size})")
             .setView(box)
             .setPositiveButton("Закрыть", null)
             .create()
@@ -531,9 +858,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnClearAll.setOnClickListener {
-            prefs.edit().putString("long_term_memory", "[]").apply()
+            prefs.edit().putString("long_term_memory_$currentProject", "[]").apply()
             dialog.dismiss()
-            Toast.makeText(this, "Память очищена", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Память проекта '$currentProject' очищена", Toast.LENGTH_SHORT).show()
         }
 
         dialog.show()
@@ -542,7 +869,8 @@ class MainActivity : AppCompatActivity() {
     private fun getMemoryFacts(): List<String> {
         try {
             val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-            val jsonStr = prefs.getString("long_term_memory", "[]") ?: "[]"
+            val jsonStr = prefs.getString("long_term_memory_$currentProject", null)
+                ?: prefs.getString("long_term_memory", "[]") ?: "[]"
             val arr = JSONArray(jsonStr)
             val list = mutableListOf<String>()
             for (i in 0 until arr.length()) {
@@ -557,16 +885,17 @@ class MainActivity : AppCompatActivity() {
     private fun saveMemory(fact: String): String {
         try {
             val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-            val jsonStr = prefs.getString("long_term_memory", "[]") ?: "[]"
+            val key = "long_term_memory_$currentProject"
+            val jsonStr = prefs.getString(key, null) ?: prefs.getString("long_term_memory", "[]") ?: "[]"
             val arr = JSONArray(jsonStr)
             for (i in 0 until arr.length()) {
                 if (arr.getString(i).equals(fact, ignoreCase = true)) {
-                    return "Факт уже сохранен в памяти."
+                    return "Факт уже сохранен в памяти проекта '$currentProject'."
                 }
             }
             arr.put(fact)
-            prefs.edit().putString("long_term_memory", arr.toString()).apply()
-            return "Факт успешно сохранен в долгосрочную память: $fact"
+            prefs.edit().putString(key, arr.toString()).apply()
+            return "Факт успешно сохранен в память проекта '$currentProject': $fact"
         } catch (e: Exception) {
             return "Ошибка сохранения памяти: ${e.message}"
         }
@@ -575,7 +904,8 @@ class MainActivity : AppCompatActivity() {
     private fun forgetMemory(keyword: String): String {
         try {
             val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-            val jsonStr = prefs.getString("long_term_memory", "[]") ?: "[]"
+            val key = "long_term_memory_$currentProject"
+            val jsonStr = prefs.getString(key, null) ?: prefs.getString("long_term_memory", "[]") ?: "[]"
             val arr = JSONArray(jsonStr)
             val newArr = JSONArray()
             var removedCount = 0
@@ -587,8 +917,8 @@ class MainActivity : AppCompatActivity() {
                     newArr.put(item)
                 }
             }
-            prefs.edit().putString("long_term_memory", newArr.toString()).apply()
-            return if (removedCount > 0) "Удалено фактов из памяти: $removedCount" else "Факты по ключу '$keyword' не найдены."
+            prefs.edit().putString(key, newArr.toString()).apply()
+            return if (removedCount > 0) "Удалено фактов из памяти проекта '$currentProject': $removedCount" else "Факты по ключу '$keyword' не найдены."
         } catch (e: Exception) {
             return "Ошибка удаления памяти: ${e.message}"
         }
