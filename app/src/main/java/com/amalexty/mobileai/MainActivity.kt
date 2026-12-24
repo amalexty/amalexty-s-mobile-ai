@@ -678,7 +678,7 @@ class MainActivity : AppCompatActivity() {
                 val currentStatus = t.optString("status")
                 if (currentStatus == "cancelled") {
                     t.put("status", "pending")
-                    Toast.makeText(this, "Задача #$taskId возвращена в очередь", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Задача #$taskId возобновлена", Toast.LENGTH_SHORT).show()
                 } else {
                     t.put("status", "cancelled")
                     Toast.makeText(this, "Задача #$taskId отменена", Toast.LENGTH_SHORT).show()
