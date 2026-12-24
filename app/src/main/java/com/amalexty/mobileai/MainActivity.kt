@@ -568,10 +568,14 @@ class MainActivity : AppCompatActivity() {
                         else -> "📋 В очереди"
                     }
 
-                    val prefixIcon = if (status == "completed") "✓ " else ""
+                    val prefixIcon = when(status) {
+                        "completed" -> "✓ "
+                        "cancelled" -> "✕ "
+                        else -> ""
+                    }
                     val tvTask = TextView(this).apply {
                         setText("$prefixIcon$taskTitle  [$statusBadge]")
-                        setTextColor(if (status == "completed") 0xFF81C995.toInt() else 0xFFE3E3E8.toInt())
+                        setTextColor(if (status == "completed") 0xFF81C995.toInt() else if (status == "cancelled") 0xFFFF453A.toInt() else 0xFFE3E3E8.toInt())
                         textSize = 12.5f
                         maxLines = 2
                         ellipsize = android.text.TextUtils.TruncateAt.END
