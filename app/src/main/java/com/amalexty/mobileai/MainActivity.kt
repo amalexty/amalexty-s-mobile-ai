@@ -2508,6 +2508,10 @@ class MainActivity : AppCompatActivity() {
                             }
                             statusLabel.setText("📁 $currentProject | ⚙️ Действие: $fn")
                             updateThinkingBubble("⚙️ Действие: $fn")
+                            val toolResObj = JSONObject().put("name", fn).put("response", JSONObject().put("result", toolOut))
+                            history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(
+                                JSONObject().put("functionResponse", toolResObj)
+                            )))
                             compressHistoryIfNeeded()
                             saveHistory()
                         }
