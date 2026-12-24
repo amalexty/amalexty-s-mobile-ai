@@ -40,6 +40,43 @@ import java.net.URLEncoder
 import java.util.zip.ZipInputStream
 
 class MainActivity : AppCompatActivity() {
+    class AgentKeepAliveService : android.app.Service() {
+        override fun onBind(intent: Intent?): android.os.IBinder? = null
+        override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    "agent_bg",
+                    "Фоновая служба агента",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "Поддерживает работу суперагента Mobile AI в фоне"
+                }
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                nm.createNotificationChannel(channel)
+            }
+            val notification = NotificationCompat.Builder(this, "agent_bg")
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle("Mobile AI")
+                .setContentText("Mobile AI работает в фоне...")
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .build()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(101, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                startForeground(101, notification)
+            }
+            return START_STICKY
+        }
+        override fun onDestroy() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } else {
+                @Suppress("DEPRECATION")
+                stopForeground(true)
+            }
+            super.onDestroy()
+        }
+    }
     private var folderUri: Uri? = null
     private val history = JSONArray()
     private var currentProject = "Основной"
