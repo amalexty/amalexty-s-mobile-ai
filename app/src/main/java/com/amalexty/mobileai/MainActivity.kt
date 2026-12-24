@@ -1335,7 +1335,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 10, 0, 10)
         }
 
-        val availableModels = arrayOf("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash-lite")
+        val availableModels = listOf("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.1-pro-preview").distinct()
 
         fun addRoleSelector(label: String, prefKey: String, defaultModel: String): Spinner {
             val rowLayout = LinearLayout(this).apply {
@@ -1375,13 +1375,78 @@ class MainActivity : AppCompatActivity() {
             return spinner
         }
 
-        val spLead = addRoleSelector("👑 Тимлид", "role_model_lead", "gemini-3.5-flash-lite")
-        val spCoder = addRoleSelector("💻 Кодер", "role_model_coder", "gemini-3.5-flash-lite")
+        val spLead = addRoleSelector("👑 Тимлид", "role_model_lead", "gemini-3.8-flash")
+        val spCoder = addRoleSelector("💻 Кодер", "role_model_coder", "gemini-3.8-flash")
         val spQa = addRoleSelector("🔍 QA", "role_model_qa", "gemini-3.5-flash-lite")
+
+        val btnFetchModels = Button(this).apply {
+            setText("🔄 Подтянуть модели с сервера")
+            setTextColor(0xFFFFFFFF.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 16f
+                setColor(0xFF0A84FF.toInt())
+            }
+            setPadding(24, 12, 24, 12)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, 10, 0, 10)
+            }
+            setOnClickListener {
+                val apiKey = prefs.getString("api_key", "") ?: ""
+                if (apiKey.isEmpty()) {
+                    Toast.makeText(this@MainActivity, "Сначала укажите API ключ в настройках", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                Toast.makeText(this@MainActivity, "Запрос моделей с сервера...", Toast.LENGTH_SHORT).show()
+                scope.launch(Dispatchers.IO) {
+                    try {
+                        val host = "generativelanguage" + ".googleapis.com"
+                        val url = URL("https://$host/v1beta/models?key=$apiKey")
+                        val conn = (url.openConnection() as HttpURLConnection).apply {
+                            requestMethod = "GET"
+                            setRequestProperty("Accept", "application/json")
+                        }
+                        if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}")
+                        val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                        val modelsArr = json.optJSONArray("models") ?: throwException("Нет массива models")
+                        val fetchedList = mutableListOf<String>()
+                        for (i in 0 until modelsArr.length()) {
+                            val mObj = modelsArr.getJSONObject(i)
+                            val nameRaw = mObj.optString("name", "") // models/gemini-...
+                            val name = if (nameRaw.startsWith("models/")) nameRaw.substring(7) else nameRaw
+                            val methods = mObj.optJSONArray("supportedGenerationMethods")
+                            var hasGenerateContent = false
+                            if (methods != null) {
+                                for (j in 0 until methods.length()) {
+                                    if (methods.getString(j) == "generateContent") {
+                                        hasGenerateContent = true
+                                        break
+                                    }
+                                }
+                            }
+                            val isExcluded = name.contains("embedding") || name.contains("tts") || name.contains("imagen") || name.contains("live") || name.contains("bison")
+                            if (hasGenerateContent && !isExcluded && name.isNotEmpty()) {
+                                fetchedList.add(name)
+                            }
+                        }
+                        val finalModels = fetchedList.distinct().ifEmpty { availableModels }
+                        prefs.edit().putString("cached_models_list", JSONArray(finalModels).toString()).apply()
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(this@MainActivity, "Успешно подтянуто моделей с сервера: ${finalModels.size}", Toast.LENGTH_LONG).show()
+                        }
+                    } catch (e: Exception) {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(this@MainActivity, "Ошибка запроса моделей: ${e.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+        }
 
         box.addView(modeCards[0])
         box.addView(modeCards[1])
         box.addView(manualContainer)
+        box.addView(btnFetchModels)
         box.addView(modeCards[2])
 
         modeCards[0].setOnClickListener {
