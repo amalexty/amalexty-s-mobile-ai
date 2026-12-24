@@ -492,146 +492,167 @@ class MainActivity : AppCompatActivity() {
             }
             tasksContainer.visibility = View.VISIBLE
 
-            for (i in 0 until allTasks.size) {
-                val t = allTasks.getOrNull(i) ?: continue
-                val id = t.optLong("id")
-                val prompt = t.optString("prompt")
-                val status = t.optString("status")
-                val isExpanded = t.optoptBoolean("isExpanded", false)
+            val isExpanded = allTasks.any { it.optoptBoolean("isExpanded", false) }
+            val completedCount = allTasks.count { it.optstr("status", "") == "completed" }
+            val totalCount = allTasks.size
 
-                val card = LinearLayout(this).apply {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(20, 14, 20, 14)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 16f
+                    setColor(if (completedCount == totalCount) 0x3334A853.toInt() else 0xFF1C1E22.toInt())
+                    setStroke(1, if (completedCount == totalCount) 0xFF34A853.toInt() else 0xFF2E3038.toInt())
+                }
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    setMargins(0, 4, 0, 4)
+                }
+            }
+
+            val headerRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+
+            val arrow = TextView(this).apply {
+                setText(if (isExpanded) "▼" else "▶")
+                setTextColor(0xFF8AB4F8.toInt())
+                textSize = 13f
+                setPadding(0, 0, 12, 0)
+            }
+
+            val tvSummary = TextView(this).apply {
+                if (!isExpanded) {
+                    val statusText = if (completedCount == totalCount) "✓ Все выполнено" else "⏳ Выполняется"
+                    if (totalCount == 1) {
+                        val singlePrompt = allTasks.firstOrNull()?.optString("prompt") ?: ""
+                        setText("$singlePrompt  [$statusText]")
+                    } else {
+                        setText("Очередь задач: $totalCount всего, выполнено $completedCount  [$statusText]")
+                    }
+                } else {
+                    setText("Очередь задач ($totalCount всего, выполнено $completedCount):")
+                }
+                setTextColor(0xFFE3E3E8.toInt())
+                textSize = 13.5f
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+
+            headerRow.addView(arrow)
+            headerRow.addView(tvSummary)
+            card.addView(headerRow)
+
+            if (isExpanded) {
+                val listContainer = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(20, 14, 20, 14)
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = 16f
-                        setColor(if (status == "completed") 0x3334A853.toInt() else 0xFF1C1E22.toInt())
-                        setStroke(1, if (status == "completed") 0xFF34A853.toInt() else 0xFF2E3038.toInt())
+                    setPadding(10, 10, 10, 5)
+                }
+                for (i in 0 until allTasks.size) {
+                    val t = allTasks.getOrNull(i) ?: continue
+                    val id = t.optLong("id")
+                    val prompt = t.optString("prompt")
+                    val status = t.optString("status")
+
+                    val itemRow = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, 6, 0, 6)
                     }
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                        setMargins(0, 4, 0, 4)
-                    }
-                }
 
-                // Верхняя строка карточки
-                val headerRow = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                }
-
-                val arrow = TextView(this).apply {
-                    setText(if (isExpanded) "▼" else "▶")
-                    setTextColor(0xFF8AB4F8.toInt())
-                    textSize = 13f
-                    setPadding(0, 0, 12, 0)
-                }
-
-                val tvInfo = TextView(this).apply {
-                    val statusText = when(status) {
+                    val taskTitle = if (totalCount > 1) "#${i+1} • $prompt" else prompt
+                    val statusBadge = when(status) {
                         "completed" -> "✓ Выполнено"
                         "running" -> "⏳ Выполняется"
                         else -> "📋 В очереди"
                     }
-                    setText("#${i+1} • $prompt  [$statusText]")
-                    setTextColor(if (status == "completed") 0xFF81C995.toInt() else 0xFFE3E3E8.toInt())
-                    textSize = 13.5f
-                    maxLines = if (isExpanded) 10 else 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                }
 
-                val btnCancelTask = Button(this).apply {
-                    setText("✕")
-                    textSize = 13f
-                    setTextColor(0xFFFF453A.toInt())
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = 10f
-                        setColor(0x33FF453A.toInt())
+                    val tvTask = TextView(this).apply {
+                        setText("$taskTitle  [$statusBadge]")
+                        setTextColor(if (status == "completed") 0xFF81C995.toInt() else 0xFFE3E3E8.toInt())
+                        textSize = 12.5f
+                        maxLines = 2
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     }
-                    layoutParams = LinearLayout.LayoutParams(60, 60).apply { setMargins(8, 0, 0, 0) }
-                    setOnClickListener {
-                        rollbackTask(id)
-                    }
-                }
 
-                val btnMoveUp = Button(this).apply {
-                    setText("▲")
-                    textSize = 11f
-                    setTextColor(0xFF8AB4F8.toInt())
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = 10f
-                        setColor(0x338AB4F8.toInt())
-                    }
-                    layoutParams = LinearLayout.LayoutParams(60, 60).apply { setMargins(8, 0, 0, 0) }
-                    isEnabled = i > 0
-                    setOnClickListener {
-                        if (i > 0 && allTasks is java.util.ArrayList) {
-                            val temp = (allTasks as java.util.ArrayList).removeAt(i)
-                            (allTasks as java.util.ArrayList).add(i - 1, temp)
-                            renderTasksQueue()
+                    val btnMoveUp = Button(this).apply {
+                        setText("▲")
+                        textSize = 11f
+                        setTextColor(0xFF8AB4F8.toInt())
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = 10f
+                            setColor(0x338AB4F8.toInt())
+                        }
+                        layoutParams = LinearLayout.LayoutParams(60, 60).apply { setMargins(8, 0, 0, 0) }
+                        isEnabled = i > 0
+                        setOnClickListener {
+                            if (i > 0 && allTasks is java.util.ArrayList) {
+                                val temp = (allTasks as java.util.ArrayList).removeAt(i)
+                                (allTasks as java.util.ArrayList).add(i - 1, temp)
+                                renderTasksQueue()
+                            }
                         }
                     }
-                }
 
-                val btnMoveDown = Button(this).apply {
-                    setText("▼")
-                    textSize = 11f
-                    setTextColor(0xFF8AB4F8.toInt())
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = 10f
-                        setColor(0x338AB4F8.toInt())
-                    }
-                    layoutParams = LinearLayout.LayoutParams(60, 60).apply { setMargins(8, 0, 0, 0) }
-                    isEnabled = i < allTasks.size - 1
-                    setOnClickListener {
-                        if (i < allTasks.size - 1 && allTasks is java.util.ArrayList) {
-                            val temp = (allTasks as java.util.ArrayList).removeAt(i)
-                            (allTasks as java.util.ArrayList).add(i + 1, temp)
-                            renderTasksQueue()
+                    val btnMoveDown = Button(this).apply {
+                        setText("▼")
+                        textSize = 11f
+                        setTextColor(0xFF8AB4F8.toInt())
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = 10f
+                            setColor(0x338AB4F8.toInt())
+                        }
+                        layoutParams = LinearLayout.LayoutParams(60, 60).apply { setMargins(8, 0, 0, 0) }
+                        isEnabled = i < allTasks.size - 1
+                        setOnClickListener {
+                            if (i < allTasks.size - 1 && allTasks is java.util.ArrayList) {
+                                val temp = (allTasks as java.util.ArrayList).removeAt(i)
+                                (allTasks as java.util.ArrayList).add(i + 1, temp)
+                                renderTasksQueue()
+                            }
                         }
                     }
-                }
 
-                headerRow.addView(arrow)
-                headerRow.addView(tvInfo)
-                headerRow.addView(btnMoveUp)
-                headerRow.addView(btnMoveDown)
-                headerRow.addView(btnCancelTask)
-                card.addView(headerRow)
-
-                // Если развернуто — показываем шаги
-                if (isExpanded) {
-                    val stepsContainer = LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
-                        setPadding(30, 10, 10, 5)
-                    }
-                    val stepsArr = t.optJSONArray("steps") ?: JSONArray().put("Анализ задачи").put("Выполнение действий").put("Проверка результатов")
-                    for (s in 0 until stepsArr.length()) {
-                        val stepName = stepsArr.optString(s)
-                        val stepTv = TextView(this).apply {
-                            setText("• $stepName")
-                            setTextColor(0xFF9AA0A6.toInt())
-                            textSize = 12f
-                            setPadding(0, 3, 0, 3)
+                    val btnCancelTask = Button(this).apply {
+                        setText("✕")
+                        textSize = 12f
+                        setTextColor(0xFFFF453A.toInt())
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = 10f
+                            setColor(0x33FF453A.toInt())
                         }
-                        stepsContainer.addView(stepTv)
+                        layoutParams = LinearLayout.LayoutParams(60, 60).apply { setMargins(8, 0, 0, 0) }
+                        setOnClickListener {
+                            rollbackTask(id)
+                        }
                     }
-                    card.addView(stepsContainer)
-                }
 
-                // Клик по карточке — сворачивание/разворачивание
-                card.setOnClickListener {
-                    try {
-                        t.put("isExpanded", !isExpanded)
-                        renderTasksQueue()
-                    } catch (_: Exception) {}
+                    itemRow.addView(tvTask)
+                    if (totalCount > 1) {
+                        itemRow.addView(btnMoveUp)
+                        itemRow.addView(btnMoveDown)
+                    }
+                    itemRow.addView(btnCancelTask)
+                    listContainer.addView(itemRow)
                 }
-
-                tasksContainer.addView(card)
+                card.addView(listContainer)
             }
+
+            card.setOnClickListener {
+                try {
+                    val nextState = !isExpanded
+                    for (i in 0 until allTasks.size) {
+                        allTasks.get(i).put("isExpanded", nextState)
+                    }
+                    renderTasksQueue()
+                } catch (_: Exception) {}
+            }
+
+            tasksContainer.addView(card)
         }
     }
 
