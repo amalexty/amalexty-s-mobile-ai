@@ -2026,7 +2026,7 @@ class MainActivity : AppCompatActivity() {
 
                 if (status == "queued" || status == "in_progress") {
                     withContext(Dispatchers.Main) {
-                        buildStatusMeter.setText("⏳ Сборка идет ($commitMsg)...")
+                        buildStatusMeter.setText("⏳ Сборка идет...")
                         buildStatusMeter.setTextColor(0xFFFBBC05.toInt())
                         (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FBBC05.toInt())
                         appendMessage("Система", "⏳ На GitHub идет сборка последней версии (коммит: $commitMsg). Подключаюсь...", false, null, null)
