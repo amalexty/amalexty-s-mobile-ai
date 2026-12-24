@@ -133,7 +133,7 @@ class MainActivity : AppCompatActivity() {
             liveStatusContainer = wrapper
             thinkingBubbleView = wrapper
             liveStatusView = thinkingStatusText
-            scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
+            scrollView.post { scrollView.smoothScrollTo(0, messagesContainer.bottom) }
 
             thinkingTimerJob?.cancel()
             thinkingTimerJob = scope.launch(Dispatchers.Main) {
