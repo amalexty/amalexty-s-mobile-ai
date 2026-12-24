@@ -1791,7 +1791,7 @@ class MainActivity : AppCompatActivity() {
                 shape = GradientDrawable.RECTANGLE
                 if (isUser) {
                     cornerRadii = floatArrayOf(38f, 38f, 38f, 38f, 10f, 10f, 38f, 38f)
-                    setColor(0xFF2B5278.toInt())
+                    setColor(0xFF262A36.toInt())
                 } else {
                     cornerRadii = floatArrayOf(38f, 38f, 38f, 38f, 38f, 38f, 10f, 10f)
                     setColor(0xFF182533.toInt())
