@@ -972,6 +972,7 @@ class MainActivity : AppCompatActivity() {
                 setColor(0xFFFF453A.toInt())
             }
             layoutParams = LinearLayout.LayoutParams(110, 110)
+            visibility = View.GONE
             setOnClickListener {
                 currentJob?.cancel()
                 currentJob = null
