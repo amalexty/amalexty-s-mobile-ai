@@ -2224,7 +2224,8 @@ class MainActivity : AppCompatActivity() {
         val summaryStr = rolesSummary.joinToString(" | ")
 
         withContext(Dispatchers.Main) {
-            appendMessage("Система", "👥 Команда в работе: $summaryStr", false, null, null)
+            statusLabel.setText("📁 $currentProject | 👥 Команда в работе: $summaryStr")
+            updateThinkingBubble("👥 Команда в работе: $summaryStr")
         }
 
         val resultStr = coroutineScope {
