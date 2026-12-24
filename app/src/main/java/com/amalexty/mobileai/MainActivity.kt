@@ -2508,6 +2508,7 @@ class MainActivity : AppCompatActivity() {
 
                         if (status == "completed") {
                             if (conclusion == "success") {
+                                isBuildInProgressOrBroken = false
                                 withContext(Dispatchers.Main) {
                                     buildStatusMeter.setText("🟡 Скачивание APK...")
                                 }
