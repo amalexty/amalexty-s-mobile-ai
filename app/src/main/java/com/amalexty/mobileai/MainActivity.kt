@@ -465,19 +465,25 @@ class MainActivity : AppCompatActivity() {
         runOnUiThread {
             if (!::tasksContainer.isInitialized) return@runOnUiThread
             tasksContainer.removeAllViews()
+            if (allTasks.isEmpty()) {
+                tasksContainer.visibility = View.GONE
+                return@runOnUiThread
+            }
+            tasksContainer.visibility = View.VISIBLE
+
             for (i in 0 until allTasks.size) {
                 val t = allTasks.getOrNull(i) ?: continue
                 val id = t.optLong("id")
                 val prompt = t.optString("prompt")
                 val status = t.optString("status")
+                val isExpanded = t.optoptBoolean("isExpanded", false)
 
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    setPadding(16, 10, 16, 10)
-                    gravity = Gravity.CENTER_VERTICAL
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(20, 14, 20, 14)
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
-                        cornerRadius = 12f
+                        cornerRadius = 16f
                         setColor(if (status == "completed") 0x3334A853.toInt() else 0xFF1C1E22.toInt())
                         setStroke(1, if (status == "completed") 0xFF34A853.toInt() else 0xFF2E3038.toInt())
                     }
@@ -486,31 +492,91 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
-                val tvInfo = TextView(this).apply {
-                    setText("#${i+1}: ${prompt.take(45)}... [$status]")
-                    setTextColor(if (status == "completed") 0xFF81C995.toInt() else 0xFFE3E3E8.toInt())
+                // Верхняя строка карточки
+                val headerRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+
+                val arrow = TextView(this).apply {
+                    setText(if (isExpanded) "▼" else "▶")
+                    setTextColor(0xFF8AB4F8.toInt())
                     textSize = 13f
+                    setPadding(0, 0, 12, 0)
+                }
+
+                val tvInfo = TextView(this).apply {
+                    val statusText = when(status) {
+                        "completed" -> "✓ Выполнено"
+                        "running" -> "⏳ Выполняется"
+                        else -> "📋 В очереди"
+                    }
+                    setText("#${i+1} • $prompt  [$statusText]")
+                    setTextColor(if (status == "completed") 0xFF81C995.toInt() else 0xFFE3E3E8.toInt())
+                    textSize = 13.5f
+                    maxLines = if (isExpanded) 10 else 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 }
 
-                row.addView(tvInfo)
-
-                if (status == "completed") {
-                    val btnRemove = Button(this).apply {
-                        setText("✕")
-                        textSize = 12f
-                        setTextColor(0xFFFF453A.toInt())
-                        background = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = 8f; setColor(0x33FF453A.toInt()) }
-                        layoutParams = LinearLayout.LayoutParams(60, 60)
-                        setOnClickListener {
-                            // Откат изменений этой задачи
-                            rollbackTask(id)
-                        }
+                val btnCancelTask = Button(this).apply {
+                    setText("✕")
+                    textSize = 13f
+                    setTextColor(0xFFFF453A.toInt())
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 10f
+                        setColor(0x33FF453A.toInt())
                     }
-                    row.addView(btnRemove)
+                    layoutParams = LinearLayout.LayoutParams(70, 70).apply { setMargins(10, 0, 0, 0) }
+                    setOnClickListener {
+                        rollbackTask(id)
+                    }
                 }
-                tasksContainer.addView(row)
+
+                headerRow.addView(arrow)
+                headerRow.addView(tvInfo)
+                headerRow.addView(btnCancelTask)
+                card.addView(headerRow)
+
+                // Если развернуто — показываем шаги
+                if (isExpanded) {
+                    val stepsContainer = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(30, 10, 10, 5)
+                    }
+                    val stepsArr = t.optJSONArray("steps") ?: JSONArray().put("Анализ задачи").put("Выполнение действий").put("Проверка результатов")
+                    for (s in 0 until stepsArr.length()) {
+                        val stepName = stepsArr.optString(s)
+                        val stepTv = TextView(this).apply {
+                            setText("• $stepName")
+                            setTextColor(0xFF9AA0A6.toInt())
+                            textSize = 12f
+                            setPadding(0, 3, 0, 3)
+                        }
+                        stepsContainer.addView(stepTv)
+                    }
+                    card.addView(stepsContainer)
+                }
+
+                // Клик по карточке — сворачивание/разворачивание
+                card.setOnClickListener {
+                    try {
+                        t.put("isExpanded", !isExpanded)
+                        renderTasksQueue()
+                    } catch (_: Exception) {}
+                }
+
+                tasksContainer.addView(card)
             }
+        }
+    }
+
+    private fun JSONObject.optoptBoolean(key: String, fallback: Boolean): Boolean {
+        return try {
+            this.optBoolean(key, fallback)
+        } catch (_: Exception) {
+            fallback
         }
     }
 
