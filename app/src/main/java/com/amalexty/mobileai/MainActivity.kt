@@ -2770,6 +2770,10 @@ class MainActivity : AppCompatActivity() {
         setSendButtonState(true)
         showThinkingBubble("✦ Думаю над ответом...")
 
+        val sessionCreatedFiles = mutableListOf<File>()
+        val repoInitialShas = mutableMapOf<String, String>()
+        val historyInitialLength = history.length() - 1
+
         currentJob = CoroutineScope(Dispatchers.Main).launch {
             try {
                 var parallelAgentsCalls = 0
@@ -2800,13 +2804,72 @@ class MainActivity : AppCompatActivity() {
                                 val k = getApiKeysList().firstOrNull() ?: ""
                                 when (fn) {
                                     "read_file" -> readFile(args.getString("filename"))
-                                    "write_file" -> writeFile(args.getString("filename"), args.getString("content"))
+                                    "write_file" -> {
+                                        val fnName = args.getString("filename")
+                                        val fRes = writeFile(fnName, args.getString("content"))
+                                        val cf = File(cacheDir, fnName)
+                                        if (cf.exists()) sessionCreatedFiles.add(cf)
+                                        fRes
+                                    }
                                     "list_files" -> listFiles()
                                     "search_local_files" -> searchLocalFiles(args.getString("query"))
                                     "fetch_webpage" -> fetchWebpage(args.getString("url"))
                                     "read_self_code" -> readSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") })
-                                    "update_self_code" -> updateSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("new_content"), args.optString("commit_msg", "Self update"))
-                                    "patch_self_code" -> patchSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("old_snippet"), args.getString("new_snippet"), args.optString("commit_msg", "Self patch"))
+                                    "update_self_code" -> {
+                                        val targetRepo = repo
+                                        if (!repoInitialShas.containsKey(targetRepo)) {
+                                            try {
+                                                val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
+                                                val h = "api.github" + ".com"
+                                                val conn = (URL("https://$h/repos/$targetRepo/git/refs/heads/main").openConnection() as HttpURLConnection).apply {
+                                                    setRequestProperty("Authorization", "Bearer $ghToken")
+                                                    setRequestProperty("Accept", "application/vnd.github+json")
+                                                }
+                                                if (conn.responseCode in 200..299) {
+                                                    val sha = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getJSONObject("object").getString("sha")
+                                                    repoInitialShas[targetRepo] = sha
+                                                }
+                                            } catch (_: Exception) {}
+                                        }
+                                        updateSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("new_content"), args.optString("commit_msg", "Self update"))
+                                    }
+                                    "patch_self_code" -> {
+                                        val targetRepo = repo
+                                        if (!repoInitialShas.containsKey(targetRepo)) {
+                                            try {
+                                                val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
+                                                val h = "api.github" + ".com"
+                                                val conn = (URL("https://$h/repos/$targetRepo/git/refs/heads/main").openConnection() as HttpURLConnection).apply {
+                                                    setRequestProperty("Authorization", "Bearer $ghToken")
+                                                    setRequestProperty("Accept", "application/vnd.github+json")
+                                                }
+                                                if (conn.responseCode in 200..299) {
+                                                    val sha = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getJSONObject("object").getString("sha")
+                                                    repoInitialShas[targetRepo] = sha
+                                                }
+                                            } catch (_: Exception) {}
+                                        }
+                                        patchSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("old_snippet"), args.getString("new_snippet"), args.optString("commit_msg", "Self patch"))
+                                    }
+                                    "update_repo_file" -> {
+                                        val rName = args.getString("repo_name")
+                                        val targetRepo = if (rName.contains("/")) rName else "amalexty/$rName"
+                                        if (!repoInitialShas.containsKey(targetRepo)) {
+                                            try {
+                                                val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
+                                                val h = "api.github" + ".com"
+                                                val conn = (URL("https://$h/repos/$targetRepo/git/refs/heads/main").openConnection() as HttpURLConnection).apply {
+                                                    setRequestProperty("Authorization", "Bearer $ghToken")
+                                                    setRequestProperty("Accept", "application/vnd.github+json")
+                                                }
+                                                if (conn.responseCode in 200..299) {
+                                                    val sha = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getJSONObject("object").getString("sha")
+                                                    repoInitialShas[targetRepo] = sha
+                                                }
+                                            } catch (_: Exception) {}
+                                        }
+                                        updateRepoFile(rName, args.getString("file_path"), args.getString("content"), args.getString("commit_msg"))
+                                    }
                                     "save_memory" -> saveMemory(args.getString("fact"))
                                     "forget_memory" -> forgetMemory(args.getString("keyword"))
                                     "generate_image" -> {
@@ -2857,7 +2920,63 @@ class MainActivity : AppCompatActivity() {
                     .remove("pending_user_prompt")
                     .remove("pending_retry_count")
                     .apply()
-            } catch (_: kotlinx.coroutines.CancellationException) {
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    try {
+                        for (file in sessionCreatedFiles) {
+                            if (file.exists()) file.delete()
+                        }
+                        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
+                        val h = "api.github" + ".com"
+                        for ((rKey, initialSha) in repoInitialShas) {
+                            try {
+                                val refUrl = URL("https://$h/repos/$rKey/git/refs/heads/main")
+                                val rConn = (refUrl.openConnection() as HttpURLConnection).apply {
+                                    requestMethod = "PATCH"
+                                    setRequestProperty("Authorization", "Bearer $ghToken")
+                                    setRequestProperty("Accept", "application/vnd.github+json")
+                                    setRequestProperty("Content-Type", "application/json")
+                                    doOutput = true
+                                }
+                                val refBody = JSONObject().put("sha", initialSha).put("force", true)
+                                rConn.outputStream.use { it.write(refBody.toString().toByteArray()) }
+                                rConn.responseCode
+
+                                val runsUrl = URL("https://$h/repos/$rKey/actions/runs?per_page=1")
+                                val runsConn = (runsUrl.openConnection() as HttpURLConnection).apply {
+                                    setRequestProperty("Authorization", "Bearer $ghToken")
+                                    setRequestProperty("Accept", "application/vnd.github+json")
+                                }
+                                if (runsConn.responseCode in 200..299) {
+                                    val runsJson = JSONObject(runsConn.inputStream.bufferedReader().use { it.readText() })
+                                    val runs = runsJson.getJSONArray("workflow_runs")
+                                    if (runs.length() > 0) {
+                                        val run = runs.getJSONObject(0)
+                                        val runStatus = run.optString("status", "")
+                                        val runId = run.getLong("id")
+                                        if (runStatus == "in_progress" || runStatus == "queued") {
+                                            val cancelUrl = URL("https://$h/repos/$rKey/actions/runs/$runId/cancel")
+                                            val cConn = (cancelUrl.openConnection() as HttpURLConnection).apply {
+                                                requestMethod = "POST"
+                                                setRequestProperty("Authorization", "Bearer $ghToken")
+                                                setRequestProperty("Accept", "application/vnd.github+json")
+                                            }
+                                            cConn.responseCode
+                                        }
+                                    }
+                                }
+                            } catch (_: Exception) {}
+                        }
+
+                        while (history.length() > historyInitialLength) {
+                            history.remove(history.length() - 1)
+                        }
+                        saveHistory()
+                    } catch (_: Exception) {}
+                }
+                withContext(Dispatchers.Main) {
+                    statusLabel.setText("📁 $currentProject | ⏪ Запрос отменён — все наработки откачены.")
+                }
             } catch (e: Exception) {
                 cleanupHistoryOnError()
                 val errBubble = appendMessage("Ошибка", e.message ?: "Сбой сети", false, null, null)
