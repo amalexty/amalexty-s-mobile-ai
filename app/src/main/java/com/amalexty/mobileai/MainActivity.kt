@@ -2420,8 +2420,10 @@ class MainActivity : AppCompatActivity() {
                                                             if (total > 0) {
                                                                 val pct = ((downloaded * 100) / total).toInt()
                                                                 buildStatusMeter.setText("📥 Скачивание APK: $pct% (${String.format("%.1f", downloaded / 1048576.0)} / ${String.format("%.1f", total / 1048576.0)} МБ)")
+                                                                AgentKeepAliveService.updateNotification(this@MainActivity, "Mobile AI", "Скачивание APK ($pct%)", pct, 100, false)
                                                             } else {
                                                                 buildStatusMeter.setText("📥 Скачивание APK: ${String.format("%.1f", downloaded / 1048576.0)} МБ...")
+                                                                AgentKeepAliveService.updateNotification(this@MainActivity, "Mobile AI", "Скачивание APK...", -1, 100, true)
                                                             }
                                                         }
                                                     }
