@@ -78,7 +78,7 @@ class MainActivity : AppCompatActivity() {
                         .setOnlyAlertOnce(true)
                     
                     if (progress >= 0) {
-                        builder.setProgress(max, progress, indeterminate)
+                        builder.setProgress(max, progress, false)
                     } else {
                         builder.setProgress(0, 0, indeterminate)
                     }
