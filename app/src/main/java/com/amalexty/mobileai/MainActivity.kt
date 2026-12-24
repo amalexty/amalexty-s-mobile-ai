@@ -439,6 +439,12 @@ class MainActivity : AppCompatActivity() {
     private var trafficMediaBytes = 0L
     private var trafficMediaRequests = 0
 
+    // Очередь задач и счетчики лимитов
+    private val allTasks = mutableListOf<JSONObject>()
+    private var rpmCounter = 0
+    private var rpdCounter = 0
+    private var lastMinuteTimestamp = System.currentTimeMillis()
+
     private lateinit var trafficMeter: TextView
 
     private val AGENT_CONSTITUTION = """ПЕРЕД КАЖДЫМ ОТВЕТОМ СВЕРЯЙСЯ С ЭТИМИ ЗАКОНАМИ. На любую задачу по анализу, поиску, написанию или починке кода ВСЕГДА вызывай run_parallel_agents, распределяя работу между Кодером и Ресерчером-QA, а сам как Архитектор-Контролер проверяй код до сборки.
