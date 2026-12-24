@@ -3215,14 +3215,14 @@ class MainActivity : AppCompatActivity() {
             ?: lastDownloadedApk?.takeIf { !it.name.contains("self_update") && !it.name.contains("update.apk") }
 
         if (apk != null && apk.exists()) {
-            runOnUiThread { promptApkInstall(apk, "Установка приложения ${apk.name}") }
+            android.os.Handler(android.os.Looper.getMainLooper()).post { promptApkInstall(apk, "Установка приложения ${apk.name}") }
             return "Открываю установщик для внешнего приложения: ${apk.name}"
         }
         return "Скачанный APK-файл внешнего приложения не найден в папке Загрузки."
     }
 
     private fun buildExternalApk(repoName: String, filesJsonStr: String): String {
-        val ghToken = this@MainActivity.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val ghToken = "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"
         val h = "api.github" + ".com"
         
         try {
