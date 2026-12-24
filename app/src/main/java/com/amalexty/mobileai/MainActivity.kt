@@ -2235,7 +2235,11 @@ class MainActivity : AppCompatActivity() {
                                         val start = (idx - 15).coerceAtLeast(0)
                                         val end = (idx + 15).coerceAtMost(lines.size - 1)
                                         val contextSnippet = lines.subList(start, end).joinToString("\n")
-                                        errorLines.add("--- Ошибка в строке ${idx + 1} ---\n$line\nКонтекст кода:\n$contextSnippet")
+                                        val currentSig = "$line\n$contextSnippet"
+                                        if (currentSig != lastErrorSignature) {
+                                            sameErrorAttempts = 0
+                                        }
+                                        errorLines.add("--- Ошибка в строке ${idx + 1} ---\n$line\nКонтекст кода (15 строк вокруг):\n$contextSnippet")
                                     }
                                 }
                             }
