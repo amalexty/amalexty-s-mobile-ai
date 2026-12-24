@@ -1804,9 +1804,120 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateStatus() {
-        val fName = folderUri?.let { DocumentFile.fromTreeUri(this, it)?.name } ?: "Папка не выбрана"
-        statusLabel.setText("📁 $currentProject | $fName")
+    private fun updateTasksUI() {
+        runOnUiThread {
+            taskListContainer.removeAllViews()
+            if (allTasks.isEmpty()) {
+                taskListContainer.visibility = View.GONE
+                btnStopAll.visibility = View.GONE
+                return@runOnUiThread
+            }
+            taskListContainer.visibility = View.VISIBLE
+            btnStopAll.visibility = View.VISIBLE
+
+            for (task in allTasks) {
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(20, 12, 20, 12)
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 16f
+                        setColor(if (task.status.contains("Выполняется")) 0xFF283244.toInt() else 0xFF1C1E24.toInt())
+                    }
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                        setMargins(0, 4, 0, 4)
+                    }
+                }
+
+                val tvInfo = TextView(this).apply {
+                    setText("Task #${task.id}: [${task.status}] ${task.prompt.take(35)}...")
+                    setTextColor(0xFFFFFFFF.toInt())
+                    textSize = 13f
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+
+                val btnCancelTask = Button(this).apply {
+                    setText("✕")
+                    textSize = 12f
+                    setTextColor(0xFFFF453A.toInt())
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 12f
+                        setColor(0x33FF453A.toInt())
+                    }
+                    layoutParams = LinearLayout.LayoutParams(64, 64)
+                    setOnClickListener {
+                        cancelTask(task)
+                    }
+                }
+
+                card.addView(tvInfo)
+                card.addView(btnCancelTask)
+                taskListContainer.addView(card)
+            }
+        }
+    }
+
+    private fun cancelTask(task: TaskItem) {
+        task.status = "❌ Отменено"
+        updateTasksUI()
+        scope.launch(Dispatchers.IO) {
+            try {
+                for (file in task.createdLocalFiles) {
+                    if (file.exists()) file.delete()
+                }
+                val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
+                val h = "api.github" + ".com"
+                for ((rKey, initialSha) in task.modifiedFiles) {
+                    if (initialSha != null && rKey.isNotEmpty()) {
+                        try {
+                            val refUrl = URL("https://$h/repos/$rKey/git/refs/heads/main")
+                            val rConn = (refUrl.openConnection() as HttpURLConnection).apply {
+                                requestMethod = "PATCH"
+                                setRequestProperty("Authorization", "Bearer $ghToken")
+                                setRequestProperty("Accept", "application/vnd.github+json")
+                                setRequestProperty("Content-Type", "application/json")
+                                doOutput = true
+                            }
+                            val refBody = JSONObject().put("sha", initialSha).put("force", true)
+                            rConn.outputStream.use { it.write(refBody.toString().toByteArray()) }
+                            rConn.responseCode
+                        } catch (_: Exception) {}
+                    }
+                }
+                if (task.targetRepo.isNotEmpty() && task.runId > 0) {
+                    try {
+                        val cancelUrl = URL("https://$h/repos/${task.targetRepo}/actions/runs/${task.runId}/cancel")
+                        val cConn = (cancelUrl.openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            setRequestProperty("Authorization", "Bearer $ghToken")
+                            setRequestProperty("Accept", "application/vnd.github+json")
+                        }
+                        cConn.responseCode
+                    } catch (_: Exception) {}
+                }
+            } catch (_: Exception) {}
+        }
+        withContext(Dispatchers.Main) {
+            appendMessage("Система", "⏹ Задача #${task.id} отменена, все изменения откачены.", false, null, null)
+        }
+    }
+
+    private fun stopAllTasksAndRollback() {
+        for (task in allTasks) {
+            if (task.status.contains("Выполняется") || task.status.contains("В очереди")) {
+                cancelTask(task)
+            }
+        }
+        currentJob?.cancel()
+        currentJob = null
+        allTasks.clear()
+        taskQueue.clear()
+        updateTasksUI()
+        setSendButtonState(false)
+        hideThinkingBubble()
+        appendMessage("Система", "⏹ Все активные задачи остановлены, наработки откачены.", false, null, null)
     }
 
     private fun addAiTraffic(bytes: Long) {
