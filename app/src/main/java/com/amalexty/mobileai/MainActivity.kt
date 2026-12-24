@@ -726,6 +726,10 @@ class MainActivity : AppCompatActivity() {
     private var thinkingBubbleView: View? = null
     private var liveStatusView: TextView? = null
     private var thinkingTimerJob: kotlinx.coroutines.Job? = null
+    private var lastCheckedRunId = 0L
+    private var lastErrorSignature = ""
+    private var sameErrorAttempts = 0
+    private var isBuildInProgressOrBroken = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
