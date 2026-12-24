@@ -492,7 +492,13 @@ class MainActivity : AppCompatActivity() {
             }
             tasksContainer.visibility = View.VISIBLE
 
-            val isExpanded = allTasks.any { it.optoptBoolean("isExpanded", false) }
+            val isExpanded = allTasks.any { 
+                try { 
+                    it.optBoolean("isExpanded", false) 
+                } catch (_: Exception) { 
+                    false 
+                } 
+            }
             val completedCount = allTasks.count { it.optString("status", "") == "completed" }
             val totalCount = allTasks.size
 
