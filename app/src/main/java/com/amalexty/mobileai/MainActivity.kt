@@ -63,20 +63,13 @@ class MainActivity : AppCompatActivity() {
     private var currentJob: Job? = null
     private var watchJob: Job? = null
 
-    private var thinkingBubbleView: View? = null
-    private var thinkingStatusText: TextView? = null
-    private var thinkingTimerText: TextView? = null
-    private var thinkingAnimator: android.animation.ObjectAnimator? = null
-    private var thinkingTimerJob: Job? = null
-    private var thinkingSeconds = 0
-    private var liveStatusView: TextView? = null
-
-    private var thinkingStartTime = 0L
+    private var liveStatusContainer: LinearLayout? = null
+    private var liveStatusText: TextView? = null
 
     private fun showThinkingBubble(initialStatus: String) {
         runOnUiThread {
-            if (liveStatusView != null) {
-                liveStatusView?.setText(initialStatus)
+            if (liveStatusContainer != null && liveStatusText != null) {
+                liveStatusText?.setText(initialStatus)
                 return@runOnUiThread
             }
             thinkingStartTime = System.currentTimeMillis()
@@ -137,6 +130,7 @@ class MainActivity : AppCompatActivity() {
             bubble.addView(row)
             wrapper.addView(bubble)
             messagesContainer.addView(wrapper)
+            liveStatusContainer = wrapper
             thinkingBubbleView = wrapper
             liveStatusView = thinkingStatusText
             scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
@@ -155,7 +149,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateThinkingBubble(status: String) {
         runOnUiThread {
-            liveStatusView?.setText(status)
+            liveStatusText?.setText(status)
         }
     }
 
@@ -165,13 +159,17 @@ class MainActivity : AppCompatActivity() {
             thinkingAnimator = null
             thinkingTimerJob?.cancel()
             thinkingTimerJob = null
+            if (liveStatusContainer != null) {
+                messagesContainer.removeView(liveStatusContainer)
+                liveStatusContainer = null
+            }
             if (thinkingBubbleView != null) {
                 messagesContainer.removeView(thinkingBubbleView)
                 thinkingBubbleView = null
-                thinkingStatusText = null
-                thinkingTimerText = null
-                liveStatusView = null
             }
+            thinkingStatusText = null
+            thinkingTimerText = null
+            liveStatusView = null
             buildStatusMeter.setText("🟢 Статус: Готов к работе")
             buildStatusMeter.setTextColor(0xFF34A853.toInt())
             (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
