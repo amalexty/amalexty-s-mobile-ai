@@ -505,6 +505,10 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xFF0E0E10.toInt()) 
         }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            window.statusBarColor = 0xFF1F2024.toInt()
+        }
         
         val topBar = LinearLayout(this).apply { 
             orientation = LinearLayout.HORIZONTAL
