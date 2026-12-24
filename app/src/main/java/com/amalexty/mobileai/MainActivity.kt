@@ -40,6 +40,18 @@ import java.net.URLEncoder
 import java.util.zip.ZipInputStream
 
 class MainActivity : AppCompatActivity() {
+    private var isAppInForeground = true
+
+    override fun onResume() {
+        super.onResume()
+        isAppInForeground = true
+    }
+
+    override fun onPause() {
+        super.onPause()
+        isAppInForeground = false
+    }
+
     class AgentKeepAliveService : android.app.Service() {
         override fun onBind(intent: Intent?): android.os.IBinder? = null
         override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
