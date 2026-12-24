@@ -1131,7 +1131,34 @@ class MainActivity : AppCompatActivity() {
             // Триггер сборки workflow
             triggerRepoBuild(targetRepo)
 
-            return "Файл $filePath в репозитории $targetRepo успешно обновлен и запущена сборка."
+            // Цикл отслеживания статуса сборки в liveStatusView
+            scope.launch(Dispatchers.IO) {
+                var checks = 0
+                while (checks < 15) {
+                    delay(10000)
+                    checks++
+                    try {
+                        val runsUrl = URL("https://$h/repos/$targetRepo/actions/runs?per_page=1")
+                        val rConn = (runsUrl.openConnection() as HttpURLConnection).apply {
+                            setRequestProperty("Authorization", "Bearer $ghToken")
+                            setRequestProperty("Accept", "application/vnd.github+json")
+                        }
+                        if (rConn.responseCode in 200..299) {
+                            val runJson = JSONObject(rConn.inputStream.bufferedReader().use { it.readText() })
+                            val runs = runJson.getJSONArray("workflow_runs")
+                            if (runs.length() > 0) {
+                                val run = runs.getJSONObject(0)
+                                val status = run.optString("status", "")
+                                val conclusion = run.optString("conclusion", "")
+                                updateThinkingBubble("⏳ Сборка $targetRepo: $status / $conclusion ($checks/15)")
+                                if (status == "completed") break
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
+
+            return "Файл $filePath в репозитории $targetRepo успешно обновлен, сборка запущена и отслеживается."
         } catch (e: Exception) {
             return "Ошибка updateRepoFile: ${e.message}"
         }
