@@ -662,7 +662,7 @@ class MainActivity : AppCompatActivity() {
                 popup.setOnMenuItemClickListener { item ->
                     when (item.title) {
                         "📁 Проекты" -> { showProjectsDialog(); true }
-                        "Новый чат" -> {
+                        "Очистить чат" -> {
                             while (history.length() > 0) history.remove(0)
                             messagesContainer.removeAllViews()
                             saveHistory()
