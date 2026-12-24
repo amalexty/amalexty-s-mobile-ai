@@ -564,11 +564,13 @@ class MainActivity : AppCompatActivity() {
                     val statusBadge = when(status) {
                         "completed" -> "✓ Выполнено"
                         "running" -> "⏳ Выполняется"
+                        "cancelled" -> "✕ Отменено"
                         else -> "📋 В очереди"
                     }
 
+                    val prefixIcon = if (status == "completed") "✓ " else ""
                     val tvTask = TextView(this).apply {
-                        setText("$taskTitle  [$statusBadge]")
+                        setText("$prefixIcon$taskTitle  [$statusBadge]")
                         setTextColor(if (status == "completed") 0xFF81C995.toInt() else 0xFFE3E3E8.toInt())
                         textSize = 12.5f
                         maxLines = 2
