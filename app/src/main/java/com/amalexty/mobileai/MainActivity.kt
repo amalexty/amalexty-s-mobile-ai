@@ -129,10 +129,21 @@ class MainActivity : AppCompatActivity() {
             super.onDestroy()
         }
     }
-    private var folderUri: Uri? = null
-    private val history = JSONArray()
-    private var currentProject = "Основной"
-    private var lastDownloadedApk: File? = null
+    data class TaskItem(
+        val id: Int,
+        val prompt: String,
+        var status: String, // "⏳ В очереди", "⚡ Выполняется...", "✅ Выполнено"
+        val modifiedFiles: MutableMap<String, String?> = mutableMapOf(),
+        val createdLocalFiles: MutableList<File> = mutableListOf(),
+        var targetRepo: String = "",
+        var runId: Long = 0L
+    )
+
+    private val allTasks = mutableListOf<TaskItem>()
+    private val taskQueue = java.util.LinkedList<TaskItem>()
+    private var taskCounter = 0
+    private lateinit var taskListContainer: LinearLayout
+    private lateinit var btnStopAll: Button
     
     private var hasCancelledDraft = false
     private var draftInitialShas = mutableMapOf<String, String>()
