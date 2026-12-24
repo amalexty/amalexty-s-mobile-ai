@@ -404,6 +404,21 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        
+        // 1. Перехватчик сбоев
+        val oldHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                val sw = java.io.StringWriter()
+                val pw = java.io.PrintWriter(sw)
+                throwable.printStackTrace(pw)
+                getSharedPreferences("prefs", MODE_PRIVATE).edit()
+                    .putString("last_crash_log", sw.toString())
+                    .apply()
+            } catch (_: Exception) {}
+            oldHandler?.uncaughtException(thread, throwable)
+        }
+
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         prefs.getString("folder", null)?.let { folderUri = Uri.parse(it) }
         prefs.getString("last_apk_path", null)?.let {
@@ -547,6 +562,8 @@ class MainActivity : AppCompatActivity() {
                 popup.menu.add("Выбрать папку")
                 popup.menu.add("Предпросмотр (Тест)")
                 popup.menu.add("🧠 Память агента")
+                popup.menu.add("⏪ Откатить обновление")
+                popup.menu.add("🧹 Очистить кэш")
                 popup.menu.add("Ключи доступа")
                 popup.menu.add("📜 Законы агента")
                 popup.menu.add("Обновить приложение")
@@ -563,6 +580,8 @@ class MainActivity : AppCompatActivity() {
                         "Выбрать папку" -> { pickFolder.launch(null); true }
                         "Предпросмотр (Тест)" -> { togglePreview(); true }
                         "🧠 Память агента" -> { showMemoryDialog(); true }
+                        "⏪ Откатить обновление" -> { rollbackLastUpdate(); true }
+                        "🧹 Очистить кэш" -> { smartCleanCache(true); true }
                         "Ключи доступа" -> { showKeysDialog(); true }
                         "📜 Законы агента" -> { showConstitutionDialog(); true }
                         "Обновить приложение" -> { downloadAndInstallUpdate(); true }
@@ -752,6 +771,15 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+        }
+
+        // Автоматическое продолжение незаконченных задач
+        val pendingPrompt = prefs.getString("pending_user_prompt", "") ?: ""
+        val retryCount = prefs.getInt("pending_retry_count", 0)
+        if (pendingPrompt.isNotEmpty() && retryCount < 2) {
+            prefs.edit().putInt("pending_retry_count", retryCount + 1).apply()
+            statusLabel.setText("📁 $currentProject | 🔄 Восстанавливаю работу после прерывания...")
+            sendMessage(pendingPrompt, null, null)
         }
     }
 
