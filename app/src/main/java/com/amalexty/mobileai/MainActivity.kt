@@ -1797,15 +1797,57 @@ class MainActivity : AppCompatActivity() {
     private fun downloadAndInstallUpdate() {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return
         if (ghToken.isEmpty()) { showKeysDialog(); return }
+        val h = "api.github" + ".com"
         appendMessage("Система", "Проверка обновлений на GitHub...", false, null, null)
         sendNotification("Обновление", "Поиск новых версий приложения на GitHub...")
         runOnUiThread {
-            buildStatusMeter.setText("🟡 Статус: Скачивание обновления...")
+            buildStatusMeter.setText("🟡 Статус: Проверка статуса сборки...")
             buildStatusMeter.setTextColor(0xFFFBBC05.toInt())
             (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FBBC05.toInt())
         }
         scope.launch {
             try {
+                val runInfo = withContext(Dispatchers.IO) {
+                    val conn = (URL("https://$h/repos/$repo/actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
+                        setRequestProperty("Authorization", "Bearer $ghToken")
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                    }
+                    if (conn.responseCode !in 200..299) throw Exception("Не удалось получить статус сборок (HTTP ${conn.responseCode})")
+                    val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                    val runs = json.getJSONArray("workflow_runs")
+                    if (runs.length() == 0) throw Exception("Нет запусков воркфлоу на GitHub")
+                    runs.getJSONObject(0)
+                }
+
+                val status = runInfo.optString("status", "")
+                val conclusion = runInfo.optString("conclusion", "")
+                val headCommit = runInfo.optJSONObject("head_commit")
+                val commitMsg = headCommit?.optString("message", "без описания") ?: "без описания"
+                val runId = runInfo.getLong("id")
+
+                if (status == "queued" || status == "in_progress") {
+                    withContext(Dispatchers.Main) {
+                        buildStatusMeter.setText("⏳ Сборка идет ($commitMsg)...")
+                        buildStatusMeter.setTextColor(0xFFFBBC05.toInt())
+                        (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FBBC05.toInt())
+                        appendMessage("Система", "⏳ На GitHub идет сборка последней версии (коммит: $commitMsg). Подключаюсь...", false, null, null)
+                    }
+                    watchBuildAndInstall()
+                    return@launch
+                }
+
+                if (status == "completed" && conclusion == "failure") {
+                    withContext(Dispatchers.Main) {
+                        buildStatusMeter.setText("❌ Сборка упала, запускаю ремонт...")
+                        buildStatusMeter.setTextColor(0xFFFF453A.toInt())
+                        (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FF453A.toInt())
+                    }
+                    // Запуск авторемонта
+                    watchBuildAndInstall()
+                    return@launch
+                }
+
+                // Если сборка успешна или завершена, скачиваем релиз
                 val apkFile = withContext(Dispatchers.IO) {
                     val conn = (ghApi("releases/latest").openConnection() as HttpURLConnection).apply {
                         setRequestProperty("Authorization", "Bearer $ghToken")
@@ -1829,11 +1871,8 @@ class MainActivity : AppCompatActivity() {
                         assetUrl
                     }
 
-                    val finalConn = (URL(actualDlUrl).openConnection() as HttpURLConnection).apply {
-                        // Без заголовка Authorization для CDN/S3
-                    }
+                    val finalConn = (URL(actualDlUrl).openConnection() as HttpURLConnection).apply {}
                     val file = File(cacheDir, "update.apk")
-                    val totalLen = finalConn.contentLengthLong
                     val bytes = finalConn.inputStream.use { it.readBytes() }
 
                     if (bytes.size < 5_000_000 || bytes[0] != 0x50.toByte() || bytes[1] != 0x4B.toByte()) {
@@ -1863,6 +1902,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var lastCheckedRunId = 0L
+    private var lastErrorSignature = ""
+    private var sameErrorAttempts = 0
+
     private fun watchBuildAndInstall() {
         watchJob?.cancel()
         watchJob = scope.launch(Dispatchers.IO) {
@@ -1877,150 +1920,128 @@ class MainActivity : AppCompatActivity() {
             try {
                 val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return@launch
                 if (ghToken.isEmpty()) return@launch
+                val h = "api.github" + ".com"
 
                 withContext(Dispatchers.Main) {
-                    buildStatusMeter.setText("🟡 Статус: Сборка APK на GitHub...")
+                    buildStatusMeter.setText("🟡 Статус: Ожидание сборки на GitHub...")
                     buildStatusMeter.setTextColor(0xFFFBBC05.toInt())
                     (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FBBC05.toInt())
-                    appendMessage("Система", "⚡ Автономный контроль сборки запущен (до 6 мин)...", false, null, null)
                 }
 
                 var attempts = 0
-                var repairCount = 0
-                while (attempts < 18) {
-                    delay(20000)
+                while (attempts < 25) {
+                    delay(15000)
                     attempts++
-                    val buildProgress = (attempts * 100 / 18).coerceAtMost(95)
-                    withContext(Dispatchers.Main) {
-                        buildStatusMeter.setText("🟡 Статус: Сборка APK ($buildProgress%)...")
-                    }
                     try {
-                        val conn = (ghApi("actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
+                        val conn = (URL("https://$h/repos/$repo/actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
                             setRequestProperty("Authorization", "Bearer $ghToken")
                             setRequestProperty("Accept", "application/vnd.github+json")
                         }
-                        if (conn.responseCode in 200..299) {
-                            val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-                            val runs = json.getJSONArray("workflow_runs")
-                            val run = if (runs.length() > 0) runs.getJSONObject(0) else null
-                            val status = run?.optString("status", "") ?: ""
-                            val conclusion = run?.optString("conclusion", "") ?: ""
-                            
-                            if (status == "completed") {
-                                if (conclusion == "success") {
-                                    withContext(Dispatchers.Main) {
-                                        buildStatusMeter.setText("🟡 Статус: Скачивание APK (0%)...")
-                                        buildStatusMeter.setTextColor(0xFFFBBC05.toInt())
-                                        (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FBBC05.toInt())
-                                    }
-                                    try {
-                                        val relConn = (ghApi("releases?per_page=1").openConnection() as HttpURLConnection).apply {
+                        if (conn.responseCode !in 200..299) continue
+                        val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                        val runs = json.getJSONArray("workflow_runs")
+                        if (runs.length() == 0) continue
+                        val run = runs.getJSONObject(0)
+                        val runId = run.getLong("id")
+                        val status = run.optString("status", "")
+                        val conclusion = run.optString("conclusion", "")
+                        val headCommit = run.optJSONObject("head_commit")
+                        val commitMsg = headCommit?.optString("message", "") ?: ""
+
+                        withContext(Dispatchers.Main) {
+                            buildStatusMeter.setText("🟡 Сборка [$status]: $commitMsg")
+                        }
+
+                        if (status == "completed") {
+                            if (conclusion == "success") {
+                                withContext(Dispatchers.Main) {
+                                    buildStatusMeter.setText("🟡 Скачивание APK...")
+                                }
+                                val relConn = (ghApi("releases?per_page=1").openConnection() as HttpURLConnection).apply {
+                                    setRequestProperty("Authorization", "Bearer $ghToken")
+                                    setRequestProperty("Accept", "application/vnd.github+json")
+                                }
+                                val arr = JSONArray(relConn.inputStream.bufferedReader().use { it.readText() })
+                                if (arr.length() > 0) {
+                                    val assets = arr.getJSONObject(0).getJSONArray("assets")
+                                    if (assets.length() > 0) {
+                                        val assetUrl = assets.getJSONObject(0).getString("url")
+                                        val dlConn = (URL(assetUrl).openConnection() as HttpURLConnection).apply {
                                             setRequestProperty("Authorization", "Bearer $ghToken")
-                                            setRequestProperty("Accept", "application/vnd.github+json")
+                                            setRequestProperty("Accept", "application/octet-stream")
                                         }
-                                        val arr = JSONArray(relConn.inputStream.bufferedReader().use { it.readText() })
-                                        if (arr.length() > 0) {
-                                            val assets = arr.getJSONObject(0).getJSONArray("assets")
-                                            if (assets.length() > 0) {
-                                                val assetUrl = assets.getJSONObject(0).getString("url")
-                                                val dlConn = (URL(assetUrl).openConnection() as HttpURLConnection).apply {
-                                                    setRequestProperty("Authorization", "Bearer $ghToken")
-                                                    setRequestProperty("Accept", "application/octet-stream")
-                                                }
-                                                val totalLen = dlConn.contentLengthLong
-                                                val apkFile = File(cacheDir, "update.apk")
-                                                dlConn.inputStream.use { inp ->
-                                                    apkFile.outputStream().use { out ->
-                                                        var count = 0L
-                                                        val buf = ByteArray(8192)
-                                                        var r: Int
-                                                        while (inp.read(buf).also { r = it } != -1) {
-                                                            out.write(buf, 0, r)
-                                                            count += r
-                                                            if (totalLen > 0) {
-                                                                val pct = (count * 100 / totalLen).toInt().coerceIn(0, 100)
-                                                                withContext(Dispatchers.Main) {
-                                                                    buildStatusMeter.setText("🟡 Скачивание APK: $pct%")
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-
-                                                val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.provider", apkFile)
-                                                val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                                                    setDataAndType(uri, "application/vnd.android.package-archive")
-                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                }
-                                                val pendingIntent = PendingIntent.getActivity(
-                                                    this@MainActivity, 0, installIntent,
-                                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                                                )
-
-                                                val notification = NotificationCompat.Builder(this@MainActivity, "updates")
-                                                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                                                    .setContentTitle("AI Суперагент")
-                                                    .setContentText("Обновление готово к установке!")
-                                                    .setPriority(NotificationCompat.PRIORITY_HIGH)
-                                                    .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
-                                                    .setContentIntent(pendingIntent)
-                                                    .setAutoCancel(true)
-                                                    .build()
-
-                                                NotificationManagerCompat.from(this@MainActivity).notify(1001, notification)
-
-                                                withContext(Dispatchers.Main) {
-                                                    buildStatusMeter.setText("🟢 Статус: Обновление готово")
-                                                    buildStatusMeter.setTextColor(0xFF34A853.toInt())
-                                                    (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
-                                                    promptApkInstall(apkFile, "Обновление готово к установке")
-                                                }
-                                            }
+                                        val apkFile = File(cacheDir, "update.apk")
+                                        dlConn.inputStream.use { inp ->
+                                            apkFile.outputStream().use { out -> inp.copyTo(out) }
                                         }
-                                    } catch (_: Exception) {}
-                                    break
-                                } else if (conclusion == "failure") {
-                                    val errLog = getLatestBuildError("amalexty-s-mobile-ai")
-                                    if (repairCount < 3) {
-                                        repairCount++
                                         withContext(Dispatchers.Main) {
-                                            buildStatusMeter.setText("🔴 Статус: Авторемонт ($repairCount/3)")
-                                            buildStatusMeter.setTextColor(0xFFFF453A.toInt())
-                                            (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FF453A.toInt())
-                                            appendMessage("Система", "[Авторемонт: обнаружена ошибка компиляции, исправляю...]\n$errLog", false, null, null)
+                                            buildStatusMeter.setText("🟢 Обновление готово")
+                                            buildStatusMeter.setTextColor(0xFF34A853.toInt())
+                                            (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
+                                            promptApkInstall(apkFile, "Новая версия успешно собрана!")
                                         }
-                                        try {
-                                            val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-                                            val apiKey = prefs.getString("api_key", "") ?: ""
-                                            if (apiKey.isNotEmpty()) {
-                                                val code = readSelfCode("app/src/main/java/com/amalexty/mobileai/MainActivity.kt")
-                                                val repairPrompt = "Исправь ошибку компиляции в исходном коде MainActivity.kt приложения:\nОшибка:\n$errLog\n\nКод:\n$code\n\nВызови update_self_code с исправленным кодом."
-                                                history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", repairPrompt))))
-                                                val res = callGeminiWithKeyPool(apiKey)
-                                                val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
-                                                val rParts = candidate.getJSONArray("parts")
-                                                for (i in 0 until rParts.length()) {
-                                                    val part = rParts.getJSONObject(i)
-                                                    if (part.has("functionCall")) {
-                                                        val fc = part.getJSONObject("functionCall")
-                                                        if (fc.getString("name") == "update_self_code") {
-                                                            val args = fc.getJSONObject("args")
-                                                            updateSelfCode(args.getString("path"), args.getString("content"), args.getString("message"))
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        } catch (_: Exception) {}
-                                    } else {
-                                        withContext(Dispatchers.Main) {
-                                            buildStatusMeter.setText("❌ Статус: Ошибка сборки")
-                                            buildStatusMeter.setTextColor(0xFFFF453A.toInt())
-                                            (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FF453A.toInt())
-                                            appendMessage("Система", "❌ Сборка упала после 3 автопопыток ремонта:\n$errLog", false, null, null)
-                                        }
-                                        break
                                     }
                                 }
+                                break
+                            } else if (conclusion == "failure") {
+                                if (runId == lastCheckedRunId) {
+                                    // Ждем появления нового runId после отправки исправления
+                                    continue
+                                }
+                                lastCheckedRunId = runId
+                                val errLog = getLatestBuildError("amalexty-s-mobile-ai")
+                                val errorSignature = errLog.take(150)
+
+                                if (errorSignature == lastErrorSignature) {
+                                    sameErrorAttempts++
+                                } else {
+                                    lastErrorSignature = errorSignature
+                                    sameErrorAttempts = 1
+                                }
+
+                                if (sameErrorAttempts > 3) {
+                                    withContext(Dispatchers.Main) {
+                                        buildStatusMeter.setText("❌ Ошибка сборки (лимит авторемонта)")
+                                        buildStatusMeter.setTextColor(0xFFFF453A.toInt())
+                                        (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FF453A.toInt())
+                                        appendMessage("Система", "❌ Ошибка повторялась 3 раза подряд. Авторемонт остановлен.\n$errLog", false, null, null)
+                                    }
+                                    break
+                                }
+
+                                withContext(Dispatchers.Main) {
+                                    buildStatusMeter.setText("🔴 Авторемонт попытка $sameErrorAttempts/3")
+                                    buildStatusMeter.setTextColor(0xFFFF453A.toInt())
+                                    (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FF453A.toInt())
+                                    appendMessage("Система", "[Авторемонт: ошибка компиляции, попытка $sameErrorAttempts/3]\n$errLog", false, null, null)
+                                }
+
+                                try {
+                                    val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+                                    val apiKey = prefs.getString("api_key", "") ?: ""
+                                    if (apiKey.isNotEmpty()) {
+                                        val code = readSelfCode("app/src/main/java/com/amalexty/mobileai/MainActivity.kt")
+                                        val repairPrompt = "Исправь ошибку компиляции в исходном коде MainActivity.kt приложения:\nОшибка:\n$errLog\n\nКод:\n$code\n\nВызови patch_self_code с исправленным фрагментом кода."
+                                        history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", repairPrompt))))
+                                        val res = callGeminiWithKeyPool(apiKey)
+                                        val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
+                                        val rParts = candidate.getJSONArray("parts")
+                                        for (i in 0 until rParts.length()) {
+                                            val part = rParts.getJSONObject(i)
+                                            if (part.has("functionCall")) {
+                                                val fc = part.getJSONObject("functionCall")
+                                                if (fc.getString("name") == "patch_self_code" || fc.getString("name") == "update_self_code") {
+                                                    val args = fc.getJSONObject("args")
+                                                    if (fc.getString("name") == "patch_self_code") {
+                                                        patchSelfCode(args.getString("path"), args.getString("old_snippet"), args.getString("new_snippet"), args.getString("commit_msg"))
+                                                    } else {
+                                                        updateSelfCode(args.getString("path"), args.getString("content"), args.getString("commit_msg"))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                } catch (_: Exception) {}
                             }
                         }
                     } catch (_: Exception) {}
