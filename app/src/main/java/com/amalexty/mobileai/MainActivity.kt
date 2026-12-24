@@ -617,13 +617,14 @@ class MainActivity : AppCompatActivity() {
                     }
 
                     val btnCancelTask = Button(this).apply {
-                        setText("✕")
+                        val isCancelled = status == "cancelled"
+                        setText(if (isCancelled) "✓" else "✕")
                         textSize = 12f
-                        setTextColor(0xFFFF453A.toInt())
+                        setTextColor(if (isCancelled) 0xFF34A853.toInt() else 0xFFFF453A.toInt())
                         background = GradientDrawable().apply {
                             shape = GradientDrawable.RECTANGLE
                             cornerRadius = 10f
-                            setColor(0x33FF453A.toInt())
+                            setColor(if (isCancelled) 0x3334A853.toInt() else 0x33FF453A.toInt())
                         }
                         layoutParams = LinearLayout.LayoutParams(60, 60).apply { setMargins(8, 0, 0, 0) }
                         setOnClickListener {
