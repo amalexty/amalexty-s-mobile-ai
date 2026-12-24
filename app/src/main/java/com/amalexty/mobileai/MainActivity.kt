@@ -164,6 +164,27 @@ class MainActivity : AppCompatActivity() {
     private val repo = "amalexty/amalexty-s-mobile-ai"
     private var currentJob: Job? = null
     private var watchJob: Job? = null
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
+
+    private fun acquireWakeLock() {
+        try {
+            if (wakeLock == null) {
+                val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
+                wakeLock = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "MobileAI::TaskWakeLock")
+            }
+            if (wakeLock?.isHeld == false) {
+                wakeLock?.acquire(15 * 60 * 1000L)
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
+        } catch (_: Exception) {}
+    }
 
     private var liveStatusContainer: LinearLayout? = null
     private var liveStatusText: TextView? = null
