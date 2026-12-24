@@ -2130,43 +2130,39 @@ class MainActivity : AppCompatActivity() {
         if (keys.isEmpty()) throw Exception("Не указан Gemini API Key")
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        var currentModelToUse = customModel ?: prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
-        val fallbackChain = listOf("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.8-pro")
+        val currentModel = customModel ?: prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+        val fallbackModels = listOf(currentModel, "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-3.8-pro").distinct()
 
         var lastErr: Exception? = null
-        for (modelAttempt in 0 until 3) {
-            for (attempt in 0 until maxOf(keys.size * 2, 3)) {
-                val key = keys[(keyPoolIndex + attempt) % keys.size]
+        for (model in fallbackModels) {
+            for (keyIndex in keys.indices) {
+                val key = keys[(keyPoolIndex + keyIndex) % keys.size]
                 try {
-                    updateThinkingBubble("🤖 Вызываю модель $currentModelToUse (ключ ${key.take(6)})...")
-                    val res = callGeminiFull(key, currentModelToUse)
-                    keyPoolIndex = (keyPoolIndex + attempt + 1) % keys.size
+                    updateThinkingBubble("🤖 Вызываю модель $model (ключ ${key.take(6)})...")
+                    val res = callGeminiFull(key, model)
+                    keyPoolIndex = (keyPoolIndex + keyIndex + 1) % keys.size
+                    if (model != currentModel) {
+                        prefs.edit().putString("gemini_model", model).apply()
+                        runOnUiThread {
+                            Toast.makeText(this@MainActivity, "🔄 Квота исчерпана — переключился на $model", Toast.LENGTH_LONG).show()
+                        }
+                    }
                     return res
                 } catch (e: Exception) {
                     lastErr = e
                     val msg = e.message ?: ""
-                    if (msg.contains("404")) {
-                        updateThinkingBubble("⚠️ Модель $currentModelToUse не найдена (404) — переключаюсь на gemini-3.8-flash...")
-                        currentModelToUse = "gemini-3.8-flash"
-                        prefs.edit().putString("gemini_model", currentModelToUse).apply()
-                        break
-                    } else if (msg.contains("429") || msg.contains("503") || msg.contains("500")) {
-                        updateThinkingBubble("⚠️ Перегрузка сервера ($msg) — меняю ключ и повторяю...")
-                        delay(2000)
+                    if (msg.contains("429") || msg.contains("503") || msg.contains("404")) {
+                        // Пробуем следующий ключ на этой же модели
                         continue
                     } else if (msg.contains("IOException") || msg.contains("SocketTimeout") || msg.contains("timeout")) {
-                        updateThinkingBubble("⚠️ Сбой сети — жду 2.5с и повторяю попытку...")
-                        delay(2500)
+                        delay(2000)
                         continue
                     } else {
-                        throw e
+                        // Для других критических ошибок пробуем следующий ключ/модель
+                        continue
                     }
                 }
             }
-            // Переключаем модель по цепочке резерва
-            val nextIdx = (fallbackChain.indexOf(currentModelToUse) + 1).coerceAtMost(fallbackChain.size - 1)
-            currentModelToUse = fallbackChain[nextIdx]
-            updateThinkingBubble("🔄 Переключаюсь на резервную модель: $currentModelToUse...")
         }
         throw lastErr ?: Exception("Исчерпаны все ключи и резервные модели Gemini.")
     }
