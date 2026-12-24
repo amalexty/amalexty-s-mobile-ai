@@ -94,6 +94,32 @@ class MainActivity : AppCompatActivity() {
     private var folderUri: android.net.Uri? = null
     
 
+    private fun deleteRepo(repoName: String): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val h = "api.github" + ".com"
+        val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
+        try {
+            val urlStr = "https://$h/repos/$targetRepo"
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "DELETE"
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
+            if (conn.responseCode in 200..299 || conn.responseCode == 204) {
+                return "Репозиторий $targetRepo успешно удален."
+            } else {
+                val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                return "Ошибка удаления репозитория (HTTP ${conn.responseCode}): $err"
+            }
+        } catch (e: Exception) {
+            return "Ошибка deleteRepo: ${e.message}"
+        }
+    }
+}
+
+}
+
+
     override fun onCreate() {
             super.onCreate()
             instance = this
@@ -3446,27 +3472,4 @@ class MainActivity : AppCompatActivity() {
         return "amalexty"
     }
 
-    private fun deleteRepo(repoName: String): String {
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
-        val h = "api.github" + ".com"
-        val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
-        try {
-            val urlStr = "https://$h/repos/$targetRepo"
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                requestMethod = "DELETE"
-                setRequestProperty("Authorization", "Bearer $ghToken")
-                setRequestProperty("Accept", "application/vnd.github+json")
-            }
-            if (conn.responseCode in 200..299 || conn.responseCode == 204) {
-                return "Репозиторий $targetRepo успешно удален."
-            } else {
-                val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
-                return "Ошибка удаления репозитория (HTTP ${conn.responseCode}): $err"
-            }
-        } catch (e: Exception) {
-            return "Ошибка deleteRepo: ${e.message}"
-        }
-    }
-}
-
-}
+    
