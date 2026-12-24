@@ -69,6 +69,7 @@ class MainActivity : AppCompatActivity() {
     private var thinkingAnimator: android.animation.ObjectAnimator? = null
     private var thinkingTimerJob: Job? = null
     private var thinkingSeconds = 0
+    private var liveStatusView: TextView? = null
 
     private var thinkingStartTime = 0L
 
@@ -137,6 +138,7 @@ class MainActivity : AppCompatActivity() {
             wrapper.addView(bubble)
             messagesContainer.addView(wrapper)
             thinkingBubbleView = wrapper
+            liveStatusView = thinkingStatusText
             scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
 
             thinkingTimerJob?.cancel()
@@ -157,6 +159,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateThinkingBubble(status: String) {
         runOnUiThread {
             thinkingStatusText?.setText(status)
+            liveStatusView?.setText(status)
         }
     }
 
@@ -171,6 +174,7 @@ class MainActivity : AppCompatActivity() {
                 thinkingBubbleView = null
                 thinkingStatusText = null
                 thinkingTimerText = null
+                liveStatusView = null
             }
             buildStatusMeter.setText("🟢 Статус: Готов к работе")
             buildStatusMeter.setTextColor(0xFF34A853.toInt())
