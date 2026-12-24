@@ -1564,7 +1564,7 @@ class MainActivity : AppCompatActivity() {
             }
             val rpd = prefs.getInt("limit_rpd_$modelName", 500)
             val rpm = prefs.getInt("limit_rpm_$modelName", 15)
-            return if (rpd > 0 && rpm > 0) "🟢 ~$rpm/15 мин • ~$rpd/500 дн" else "🔴 0/500 дн"
+            return if (rpd <= 0) "🔴 Дневной лимит исчерпан" else if (rpm <= 0) "⏳ Пауза 1 мин" else "🟢 Есть квота (~$rpm/15м • ~$rpd/д)"
         }
 
         val modeCards = mutableListOf<LinearLayout>()
