@@ -918,7 +918,10 @@ class MainActivity : AppCompatActivity() {
                 .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setAutoCancel(true)
 
-            notificationManager.notify((System.currentTimeMillis() % 10000).toInt(), builder.build())
+            val nId = (System.currentTimeMillis() % 10000).toInt()
+            if (!isAppInForeground) {
+                notificationManager.notify(nId, builder.build())
+            }
             return "Системное Push-уведомление «$title: $message» успешно отправлено."
         } catch (e: Exception) {
             return "Ошибка отправки уведомления: ${e.message}"
