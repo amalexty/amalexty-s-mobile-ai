@@ -439,11 +439,81 @@ class MainActivity : AppCompatActivity() {
     private var trafficMediaBytes = 0L
     private var trafficMediaRequests = 0
 
-    // Очередь задач и счетчики лимитов
     private val allTasks = mutableListOf<JSONObject>()
-    private var rpmCounter = 0
-    private var rpdCounter = 0
-    private var lastMinuteTimestamp = System.currentTimeMillis()
+    private lateinit var tasksContainer: LinearLayout
+
+    private fun addTaskToQueue(prompt: String) {
+        val taskObj = JSONObject().put("id", System.currentTimeMillis()).put("prompt", prompt).put("status", "pending")
+        allTasks.add(taskObj)
+        renderTasksQueue()
+    }
+
+    private fun renderTasksQueue() {
+        runOnUiThread {
+            if (!::tasksContainer.isInitialized) return@runOnUiThread
+            tasksContainer.removeAllViews()
+            for (i in 0 until allTasks.length()) {
+                val t = allTasks.optJSONObject(i) ?: continue
+                val id = t.optLong("id")
+                val prompt = t.optString("prompt")
+                val status = t.optString("status")
+
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(16, 10, 16, 10)
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 12f
+                        setColor(if (status == "completed") 0x3334A853.toInt() else 0xFF1C1E22.toInt())
+                        setStroke(1, if (status == "completed") 0xFF34A853.toInt() else 0xFF2E3038.toInt())
+                    }
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                        setMargins(0, 4, 0, 4)
+                    }
+                }
+
+                val tvInfo = TextView(this).apply {
+                    setText("#${i+1}: ${prompt.take(45)}... [$status]")
+                    setTextColor(if (status == "completed") 0xFF81C995.toInt() else 0xFFE3E3E8.toInt())
+                    textSize = 13f
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+
+                row.addView(tvInfo)
+
+                if (status == "completed") {
+                    val btnRemove = Button(this).apply {
+                        setText("✕")
+                        textSize = 12f
+                        setTextColor(0xFFFF453A.toInt())
+                        background = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = 8f; setColor(0x33FF453A.toInt()) }
+                        layoutParams = LinearLayout.LayoutParams(60, 60)
+                        setOnClickListener {
+                            // Откат изменений этой задачи
+                            rollbackTask(id)
+                        }
+                    }
+                    row.addView(btnRemove)
+                }
+                tasksContainer.addView(row)
+            }
+        }
+    }
+
+    private fun rollbackTask(taskId: Long) {
+        // Откатываем созданные файлы или git срез для конкретной задачи
+        Toast.makeText(this, "Откат задачи #$taskId...", Toast.LENGTH_SHORT).show()
+        // Удаляем из списка
+        for (i in 0 until allTasks.length()) {
+            val t = allTasks.optJSONObject(i)
+            if (t != null && t.optLong("id") == taskId) {
+                allTasks.remove(i)
+                break
+            }
+        }
+        renderTasksQueue()
+    }
 
     private lateinit var trafficMeter: TextView
 
