@@ -2454,7 +2454,10 @@ class MainActivity : AppCompatActivity() {
                     var hasCall = false
                     for (i in 0 until rParts.length()) {
                         val p = rParts.getJSONObject(i)
-                        if (p.has("text")) appendMessage("AI", p.getString("text"), false, null, null)
+                        if (p.has("text")) {
+                            hideThinkingBubble()
+                            appendMessage("AI", p.getString("text"), false, null, null)
+                        }
                         if (p.has("functionCall")) {
                             hasCall = true
                             val fc = p.getJSONObject("functionCall")
