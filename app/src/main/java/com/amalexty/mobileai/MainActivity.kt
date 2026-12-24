@@ -2611,6 +2611,12 @@ class MainActivity : AppCompatActivity() {
         attachedFileName = null
         attachmentLabel.visibility = View.GONE
         
+        // Сохраняем pending prompt на случай вылета
+        getSharedPreferences("prefs", MODE_PRIVATE).edit()
+            .putString("pending_user_prompt", text)
+            .putInt("pending_retry_count", 0)
+            .apply()
+
         appendMessage("Вы", text.ifEmpty { "[Медиафайл]" }, true, mediaUri, mimeType)
 
         // Восстанавливаем фокус и курсор на поле ввода
@@ -2717,6 +2723,11 @@ class MainActivity : AppCompatActivity() {
                     }
                     keepGoing = hasCall
                 }
+                // Успешное завершение задачи — очищаем pending prompt
+                getSharedPreferences("prefs", MODE_PRIVATE).edit()
+                    .remove("pending_user_prompt")
+                    .remove("pending_retry_count")
+                    .apply()
             } catch (_: kotlinx.coroutines.CancellationException) {
             } catch (e: Exception) {
                 cleanupHistoryOnError()
