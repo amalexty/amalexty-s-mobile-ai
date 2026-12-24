@@ -2664,6 +2664,52 @@ class MainActivity : AppCompatActivity() {
         }
 
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val h = "api.github" + ".com"
+
+        // Железная блокировка новых коммитов до получения зелёной галочки
+        while (isBuildInProgressOrBroken) {
+            Thread.sleep(5000)
+        }
+        try {
+            val runsUrl = URL("https://$h/repos/$repo/actions/runs?per_page=1")
+            val runConn = (runsUrl.openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
+            if (runConn.responseCode in 200..299) {
+                val runJson = JSONObject(runConn.inputStream.bufferedReader().use { it.readText() })
+                val runs = runJson.getJSONArray("workflow_runs")
+                if (runs.length() > 0) {
+                    val run = runs.getJSONObject(0)
+                    val st = run.optString("status", "")
+                    val conc = run.optString("conclusion", "")
+                    if (st == "queued" || st == "in_progress" || conc == "failure") {
+                        isBuildInProgressOrBroken = true
+                        while (true) {
+                            Thread.sleep(5000)
+                            val checkConn = (URL("https://$h/repos/$repo/actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
+                                setRequestProperty("Authorization", "Bearer $ghToken")
+                                setRequestProperty("Accept", "application/vnd.github+json")
+                            }
+                            if (checkConn.responseCode in 200..299) {
+                                val cJson = JSONObject(checkConn.inputStream.bufferedReader().use { it.readText() })
+                                val cRuns = cJson.getJSONArray("workflow_runs")
+                                if (cRuns.length() > 0) {
+                                    val cr = cRuns.getJSONObject(0)
+                                    if (cr.optString("status") == "completed" && cr.optString("conclusion") == "success") {
+                                        isBuildInProgressOrBroken = false
+                                        break
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+
+        isBuildInProgressOrBroken = true
+
         val apiUrl = ghApi("contents/$path")
         val getConn = (apiUrl.openConnection() as HttpURLConnection).apply {
             setRequestProperty("Authorization", "Bearer $ghToken")
