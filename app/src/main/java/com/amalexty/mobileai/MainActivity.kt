@@ -1,5 +1,7 @@
 package com.amalexty.mobileai
 
+var lastDownloadedApk: java.io.File? = null
+
 import android.app.AlertDialog
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -91,8 +93,6 @@ class MainActivity : AppCompatActivity() {
     private var currentProject: String = "Основной"
     private var folderUri: android.net.Uri? = null
     
-
-    private var lastDownloadedApk: java.io.File? = null
 
     override fun onCreate() {
             super.onCreate()
