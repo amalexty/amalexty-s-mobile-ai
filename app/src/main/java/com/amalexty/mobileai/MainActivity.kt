@@ -2929,69 +2929,23 @@ class MainActivity : AppCompatActivity() {
 
     private fun sendMessage(text: String, mediaUri: Uri?, mimeType: String?) {
         if (text.isEmpty() && mediaUri == null) return
-        
-        val isRetryOrContinue = hasCancelledDraft && (text.trim().equals(lastCancelledPrompt.trim(), ignoreCase = true) || text.contains("продолж", ignoreCase = true) || text.contains("додел", ignoreCase = true))
-        
-        if (hasCancelledDraft && !isRetryOrContinue) {
-            // Откатываем черновики прошлой отмененной задачи
-            try {
-                for (file in draftCreatedFiles) {
-                    if (file.exists()) file.delete()
-                }
-                val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
-                val h = "api.github" + ".com"
-                for ((rKey, initialSha) in draftInitialShas) {
-                    try {
-                        val refUrl = URL("https://$h/repos/$rKey/git/refs/heads/main")
-                        val rConn = (refUrl.openConnection() as HttpURLConnection).apply {
-                            requestMethod = "PATCH"
-                            setRequestProperty("Authorization", "Bearer $ghToken")
-                            setRequestProperty("Accept", "application/vnd.github+json")
-                            setRequestProperty("Content-Type", "application/json")
-                            doOutput = true
-                        }
-                        val refBody = JSONObject().put("sha", initialSha).put("force", true)
-                        rConn.outputStream.use { it.write(refBody.toString().toByteArray()) }
-                        rConn.responseCode
-                    } catch (_: Exception) {}
-                }
-                // Удаляем обрывки отмененного хода из истории
-                while (history.length() > 0) {
-                    val last = history.optJSONObject(history.length() - 1) ?: break
-                    val role = last.optString("role")
-                    val parts = last.optJSONArray("parts")
-                    val hasText = parts != null && parts.length() > 0 && parts.getJSONObject(0).has("text")
-                    if (role == "user" && hasText && last.toString().contains(lastCancelledPrompt)) {
-                        history.remove(history.length() - 1)
-                        break
-                    }
-                    history.remove(history.length() - 1)
-                }
-                saveHistory()
-            } catch (_: Exception) {}
-            hasCancelledDraft = false
-            draftInitialShas.clear()
-            draftCreatedFiles.clear()
-            statusLabel.setText("📁 $currentProject | 🧹 Черновик отмененной задачи очищен, выполняю новый запрос...")
-        } else if (isRetryOrContinue) {
-            hasCancelledDraft = false
-        }
+
+        val newTask = TaskItem(
+            id = ++taskCounter,
+            prompt = text,
+            status = "⏳ В очереди"
+        )
+        allTasks.add(newTask)
+        taskQueue.add(newTask)
+        updateTasksUI()
 
         lastUserText = text; lastUserUri = mediaUri; lastUserMime = mimeType
         inputEdit.setText("")
         attachedFileUri = null; attachedMimeType = null
         attachedFileName = null
         attachmentLabel.visibility = View.GONE
-        
-        // Сохраняем pending prompt на случай вылета
-        getSharedPreferences("prefs", MODE_PRIVATE).edit()
-            .putString("pending_user_prompt", text)
-            .putInt("pending_retry_count", 0)
-            .apply()
 
         appendMessage("Вы", text.ifEmpty { "[Медиафайл]" }, true, mediaUri, mimeType)
-
-        // Восстанавливаем фокус и курсор на поле ввода
         inputEdit.requestFocus()
 
         val parts = JSONArray()
@@ -3006,24 +2960,31 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {}
         }
         history.put(JSONObject().put("role", "user").put("parts", parts))
-        
         compressHistoryIfNeeded()
         saveHistory()
 
-        setSendButtonState(true)
-        showThinkingBubble("✦ Думаю над ответом...")
-
-        if (!hasCancelledDraft) {
-            draftInitialShas.clear()
-            draftCreatedFiles.clear()
+        if (currentJob == null || !currentJob!!.isActive) {
+            processNextTaskInQueue()
         }
-        val historyInitialLength = history.length() - 1
+    }
+
+    private fun processNextTaskInQueue() {
+        val task = taskQueue.poll() ?: run {
+            setSendButtonState(false)
+            updateTasksUI()
+            return
+        }
+
+        task.status = "⚡ Выполняется..."
+        updateTasksUI()
+        setSendButtonState(true)
+        showThinkingBubble("✦ Выполняю задачу #${task.id}: ${task.prompt}...")
 
         currentJob = CoroutineScope(Dispatchers.Main).launch {
             try {
                 var parallelAgentsCalls = 0
                 var keepGoing = true
-                while (keepGoing) {
+                while (keepGoing && task.status != "❌ Отменено") {
                     val res = withContext(Dispatchers.IO) { callGeminiWithKeyPool() }
                     val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
                     history.put(candidate)
@@ -3043,7 +3004,7 @@ class MainActivity : AppCompatActivity() {
                             val fn = fc.getString("name")
                             val args = fc.optJSONObject("args") ?: JSONObject()
                             
-                            updateThinkingBubble("⚙️ Выполняю: $fn...")
+                            updateThinkingBubble("⚙️ Задача #${task.id} -> $fn...")
 
                             val toolOut = withContext(Dispatchers.IO) {
                                 val k = getApiKeysList().firstOrNull() ?: ""
@@ -3053,7 +3014,7 @@ class MainActivity : AppCompatActivity() {
                                         val fnName = args.getString("filename")
                                         val fRes = writeFile(fnName, args.getString("content"))
                                         val cf = File(cacheDir, fnName)
-                                        if (cf.exists()) draftCreatedFiles.add(cf)
+                                        if (cf.exists()) task.createdLocalFiles.add(cf)
                                         fRes
                                     }
                                     "list_files" -> listFiles()
@@ -3062,7 +3023,8 @@ class MainActivity : AppCompatActivity() {
                                     "read_self_code" -> readSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") })
                                     "update_self_code" -> {
                                         val targetRepo = repo
-                                        if (!draftInitialShas.containsKey(targetRepo)) {
+                                        task.targetRepo = targetRepo
+                                        if (!task.modifiedFiles.containsKey(targetRepo)) {
                                             try {
                                                 val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
                                                 val h = "api.github" + ".com"
@@ -3072,7 +3034,7 @@ class MainActivity : AppCompatActivity() {
                                                 }
                                                 if (conn.responseCode in 200..299) {
                                                     val sha = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getJSONObject("object").getString("sha")
-                                                    draftInitialShas[targetRepo] = sha
+                                                    task.modifiedFiles[targetRepo] = sha
                                                 }
                                             } catch (_: Exception) {}
                                         }
@@ -3080,7 +3042,8 @@ class MainActivity : AppCompatActivity() {
                                     }
                                     "patch_self_code" -> {
                                         val targetRepo = repo
-                                        if (!draftInitialShas.containsKey(targetRepo)) {
+                                        task.targetRepo = targetRepo
+                                        if (!task.modifiedFiles.containsKey(targetRepo)) {
                                             try {
                                                 val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
                                                 val h = "api.github" + ".com"
@@ -3090,7 +3053,7 @@ class MainActivity : AppCompatActivity() {
                                                 }
                                                 if (conn.responseCode in 200..299) {
                                                     val sha = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getJSONObject("object").getString("sha")
-                                                    draftInitialShas[targetRepo] = sha
+                                                    task.modifiedFiles[targetRepo] = sha
                                                 }
                                             } catch (_: Exception) {}
                                         }
@@ -3099,7 +3062,8 @@ class MainActivity : AppCompatActivity() {
                                     "update_repo_file" -> {
                                         val rName = args.getString("repo_name")
                                         val targetRepo = if (rName.contains("/")) rName else "amalexty/$rName"
-                                        if (!draftInitialShas.containsKey(targetRepo)) {
+                                        task.targetRepo = targetRepo
+                                        if (!task.modifiedFiles.containsKey(targetRepo)) {
                                             try {
                                                 val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
                                                 val h = "api.github" + ".com"
@@ -3109,7 +3073,7 @@ class MainActivity : AppCompatActivity() {
                                                 }
                                                 if (conn.responseCode in 200..299) {
                                                     val sha = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getJSONObject("object").getString("sha")
-                                                    draftInitialShas[targetRepo] = sha
+                                                    task.modifiedFiles[targetRepo] = sha
                                                 }
                                             } catch (_: Exception) {}
                                         }
@@ -3138,7 +3102,7 @@ class MainActivity : AppCompatActivity() {
                                     "build_external_apk" -> buildExternalApk(args.getString("repo_name"), args.getString("files_json"))
                                     "run_parallel_agents" -> {
                                         if (parallelAgentsCalls >= 1) {
-                                            "Ошибка: подагенты уже запускались в этом запросе. Выполни дальнейшие действия напрямую своими инструментами без повторного вызова run_parallel_agents."
+                                            "Ошибка: подагенты уже запускались в этом запросе."
                                         } else {
                                             parallelAgentsCalls++
                                             runParallelAgents(args.getString("tasks_json"))
@@ -3148,8 +3112,6 @@ class MainActivity : AppCompatActivity() {
                                     else -> "Неизвестный инструмент: $fn"
                                 }
                             }
-                            statusLabel.setText("📁 $currentProject | ⚙️ Действие: $fn")
-                            updateThinkingBubble("⚙️ Действие: $fn")
                             val toolResObj = JSONObject().put("name", fn).put("response", JSONObject().put("result", toolOut))
                             history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(
                                 JSONObject().put("functionResponse", toolResObj)
@@ -3160,60 +3122,24 @@ class MainActivity : AppCompatActivity() {
                     }
                     keepGoing = hasCall
                 }
-                // Успешное завершение задачи — очищаем pending prompt
-                getSharedPreferences("prefs", MODE_PRIVATE).edit()
-                    .remove("pending_user_prompt")
-                    .remove("pending_retry_count")
-                    .apply()
+                task.status = "✅ Выполнено"
+                updateTasksUI()
+                // Удаляем из списка выполненную задачу через 5 секунд
+                scope.launch {
+                    delay(5000)
+                    allTasks.remove(task)
+                    updateTasksUI()
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
-                hasCancelledDraft = true
-                lastCancelledPrompt = text
-                withContext(NonCancellable + Dispatchers.IO) {
-                    try {
-                        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
-                        val h = "api.github" + ".com"
-                        for ((rKey, _) in draftInitialShas) {
-                            try {
-                                val runsUrl = URL("https://$h/repos/$rKey/actions/runs?per_page=1")
-                                val runsConn = (runsUrl.openConnection() as HttpURLConnection).apply {
-                                    setRequestProperty("Authorization", "Bearer $ghToken")
-                                    setRequestProperty("Accept", "application/vnd.github+json")
-                                }
-                                if (runsConn.responseCode in 200..299) {
-                                    val runsJson = JSONObject(runsConn.inputStream.bufferedReader().use { it.readText() })
-                                    val runs = runsJson.getJSONArray("workflow_runs")
-                                    if (runs.length() > 0) {
-                                        val run = runs.getJSONObject(0)
-                                        val runStatus = run.optString("status", "")
-                                        val runId = run.getLong("id")
-                                        if (runStatus == "in_progress" || runStatus == "queued") {
-                                            val cancelUrl = URL("https://$h/repos/$rKey/actions/runs/$runId/cancel")
-                                            val cConn = (cancelUrl.openConnection() as HttpURLConnection).apply {
-                                                requestMethod = "POST"
-                                                setRequestProperty("Authorization", "Bearer $ghToken")
-                                                setRequestProperty("Accept", "application/vnd.github+json")
-                                            }
-                                            cConn.responseCode
-                                        }
-                                    }
-                                }
-                            } catch (_: Exception) {}
-                        }
-                    } catch (_: Exception) {}
-                }
-                withContext(Dispatchers.Main) {
-                    statusLabel.setText("📁 $currentProject | ⏹ Остановлено (наработки сохранены для повтора)")
-                }
+                task.status = "❌ Отменено"
+                updateTasksUI()
             } catch (e: Exception) {
-                cleanupHistoryOnError()
-                val errBubble = appendMessage("Ошибка", e.message ?: "Сбой сети", false, null, null)
-                (errBubble as? LinearLayout)?.addView(Button(this@MainActivity).apply {
-                    setText("🔄 Повторить")
-                    setOnClickListener { sendMessage(lastUserText, lastUserUri, lastUserMime) }
-                })
+                task.status = "❌ Ошибка"
+                updateTasksUI()
+                appendMessage("Ошибка", e.message ?: "Сбой выполнения задачи #${task.id}", false, null, null)
             } finally {
                 hideThinkingBubble()
-                setSendButtonState(false)
+                processNextTaskInQueue()
             }
         }
     }
