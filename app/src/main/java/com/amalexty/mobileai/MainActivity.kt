@@ -2139,7 +2139,8 @@ class MainActivity : AppCompatActivity() {
                         val commitMsg = headCommit?.optString("message", "") ?: ""
 
                         withContext(Dispatchers.Main) {
-                            buildStatusMeter.setText("🟡 Сборка [$status]: $commitMsg")
+                            val percent = (attempts * 100 / 25).coerceAtMost(98)
+                            buildStatusMeter.setText("🟡 Сборка ($percent%): $commitMsg")
                         }
 
                         if (status == "completed") {
