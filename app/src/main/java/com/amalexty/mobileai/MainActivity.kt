@@ -632,6 +632,7 @@ class MainActivity : AppCompatActivity() {
                 popup.menu.add("📁 Проекты")
                 popup.menu.add("Новый чат")
                 popup.menu.add("Выбрать папку")
+                popup.menu.add("📥 Открыть папку загрузок")
                 popup.menu.add("Предпросмотр (Тест)")
                 popup.menu.add("🧠 Память агента")
                 popup.menu.add("⏪ Откатить обновление")
@@ -650,6 +651,19 @@ class MainActivity : AppCompatActivity() {
                             true
                         }
                         "Выбрать папку" -> { pickFolder.launch(null); true }
+                        "📥 Открыть папку загрузок" -> {
+                            try {
+                                val downloadsDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+                                val intent = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(Uri.parse(downloadsDir.absolutePath), "*/*")
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                startActivity(intent)
+                            } catch (e: Exception) {
+                                Toast.makeText(this@MainActivity, "Папка Загрузки: ${android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).absolutePath}", Toast.LENGTH_LONG).show()
+                            }
+                            true
+                        }
                         "Предпросмотр (Тест)" -> { togglePreview(); true }
                         "🧠 Память агента" -> { showMemoryDialog(); true }
                         "⏪ Откатить обновление" -> { rollbackLastUpdate(); true }
