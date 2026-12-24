@@ -2506,10 +2506,8 @@ class MainActivity : AppCompatActivity() {
                                     else -> "Неизвестный инструмент: $fn"
                                 }
                             }
-                            appendMessage("Система", "[Действие: $fn]", false, null, null)
-                            history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(
-                                JSONObject().put("functionResponse", JSONObject().put("name", fn).put("response", JSONObject().put("result", toolOut)))
-                            )))
+                            statusLabel.setText("📁 $currentProject | ⚙️ Действие: $fn")
+                            updateThinkingBubble("⚙️ Действие: $fn")
                             compressHistoryIfNeeded()
                             saveHistory()
                         }
