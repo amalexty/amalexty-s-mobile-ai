@@ -2730,9 +2730,15 @@ class MainActivity : AppCompatActivity() {
                                         }
                                         withContext(Dispatchers.Main) {
                                             hideThinkingBubble()
-                                            buildStatusMeter.setText("🟢 Обновление готово")
+                                            buildStatusMeter.setText("🟢 Обновление готово (нажмите)")
                                             buildStatusMeter.setTextColor(0xFF34A853.toInt())
                                             (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
+                                            buildStatusMeter.isClickable = true
+                                            buildStatusMeter.isFocusable = true
+                                            buildStatusMeter.setOnClickListener {
+                                                promptApkInstall(apkFile, "Новая версия успешно собрана!")
+                                            }
+                                            sendNotification("Обновление готово", "Новая версия Mobile AI собрана. Нажмите на статус для установки.")
                                             promptApkInstall(apkFile, "Новая версия успешно собрана!")
                                         }
                                     }
