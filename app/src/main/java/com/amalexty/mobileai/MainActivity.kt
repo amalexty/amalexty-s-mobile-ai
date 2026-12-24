@@ -90,6 +90,8 @@ class MainActivity : AppCompatActivity() {
             private val history = org.json.JSONArray()
     private var currentProject: String = "Основной"
     private var folderUri: android.net.Uri? = null
+    
+
     private var lastDownloadedApk: java.io.File? = null
 
     override fun onCreate() {
