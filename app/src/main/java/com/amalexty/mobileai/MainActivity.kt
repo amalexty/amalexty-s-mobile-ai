@@ -2102,12 +2102,11 @@ class MainActivity : AppCompatActivity() {
         if (webView.visibility == View.VISIBLE) {
             webView.visibility = View.GONE; scrollView.visibility = View.VISIBLE; return
         }
-        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) }
-        if (dir == null) { Toast.makeText(this, "Папка не выбрана", Toast.LENGTH_SHORT).show(); return }
-
-        val files = dir.listFiles()
-        val mediaFile = files.filter { 
-            val name = it.name?.lowercase() ?: ""
+            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
+            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
+            val cacheOut = java.io.File(cacheDir, outputFile)
+            srcFile.copyTo(cacheIn, overwrite = true)
             name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".mp4")
         }.maxByOrNull { it.lastModified() }
 
@@ -2546,23 +2545,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun listFiles(): String {
-        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
-        return dir.listFiles().mapNotNull { it.name }.joinToString(", ")
-    }
-
-    private fun readFile(name: String): String {
-        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
+            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
+            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
+            val cacheOut = java.io.File(cacheDir, outputFile)
+            srcFile.copyTo(cacheIn, overwrite = true)
         val file = dir.findFile(name) ?: return "Файл не найден"
         return contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { it.readText() } ?: ""
     }
 
     private fun writeFile(name: String, content: String): String {
-        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
-        dir.findFile(name)?.delete()
-        val f = dir.createFile("application/octet-stream", name) ?: return "Ошибка записи"
-        contentResolver.openOutputStream(f.uri)?.use { it.write(content.toByteArray()) }
-        try {
-            val cacheFile = File(cacheDir, name)
+            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
+            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
+            val cacheOut = java.io.File(cacheDir, outputFile)
+            srcFile.copyTo(cacheIn, overwrite = true)
             if (cacheFile.exists()) draftCreatedFiles.add(cacheFile)
             val docFile = DocumentFile.fromSingleUri(this, f.uri)
             if (docFile != null) {
@@ -2573,12 +2570,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun searchLocalFiles(query: String): String {
-        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
-        val results = mutableListOf<String>()
-        dir.listFiles().forEach { file ->
-            val name = file.name ?: ""
-            if (name.contains(query, ignoreCase = true)) {
-                results.add(name)
+            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
+            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
+            val cacheOut = java.io.File(cacheDir, outputFile)
+            srcFile.copyTo(cacheIn, overwrite = true)
             } else {
                 try {
                     val content = contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { it.readText() } ?: ""
@@ -2604,12 +2600,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun downloadImageFromWeb(queryOrUrl: String, filename: String): String {
-        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
-        try {
-            val imgUrlStr = if (queryOrUrl.startsWith("http://") || queryOrUrl.startsWith("https://")) {
-                queryOrUrl
-            } else {
-                val encoded = URLEncoder.encode(queryOrUrl, "UTF-8")
+            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
+            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
+            val cacheOut = java.io.File(cacheDir, outputFile)
+            srcFile.copyTo(cacheIn, overwrite = true)
                 val api = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=filetype:bitmap+$encoded&gsrlimit=3&prop=imageinfo&iiprop=url&format=json"
                 val conn = (URL(api).openConnection() as HttpURLConnection).apply {
                     setRequestProperty("User-Agent", "MobileAI/1.0")
@@ -3015,12 +3010,11 @@ class MainActivity : AppCompatActivity() {
                                     "forget_memory" -> forgetMemory(args.getString("keyword"))
                                     "generate_image" -> {
                                         val resGen = generateImage(args.getString("prompt"), args.getString("filename"), k)
-                                        val dir = folderUri?.let { DocumentFile.fromTreeUri(this@MainActivity, it) }
-                                        val f = dir?.findFile(args.getString("filename"))
-                                        if (f != null) {
-                                            runOnUiThread {
-                                                appendMessage("AI", "Сгенерированная картинка: ${args.getString("filename")}", false, f.uri, "image/*")
-                                            }
+            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
+            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
+            val cacheOut = java.io.File(cacheDir, outputFile)
+            srcFile.copyTo(cacheIn, overwrite = true)
                                         }
                                         resGen
                                     }
@@ -3141,12 +3135,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun generateImage(prompt: String, filename: String, apiKey: String): String {
-        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
-        val host = "generativelanguage" + ".googleapis.com"
-        val url = URL("https://$host/v1beta/models/imagen-3.0-generate-002:predict")
-        val payload = JSONObject().put("instances", JSONArray().put(JSONObject().put("prompt", prompt)))
-            .put("parameters", JSONObject().put("sampleCount", 1).put("aspectRatio", "1:1"))
-
+            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
+            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
+            val cacheOut = java.io.File(cacheDir, outputFile)
+            srcFile.copyTo(cacheIn, overwrite = true)
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             setRequestProperty("Content-Type", "application/json")
@@ -3169,12 +3162,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun runFfmpeg(cmd: String, inputFile: String, outputFile: String): String {
-        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
-        val srcFile = dir.findFile(inputFile) ?: return "Входной файл не найден"
-        val cacheIn = File(cacheDir, inputFile)
-        val cacheOut = File(cacheDir, outputFile)
-
-        contentResolver.openInputStream(srcFile.uri)?.use { inp -> cacheIn.outputStream().use { inp.copyTo(it) } }
+            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
+            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
+            val cacheOut = java.io.File(cacheDir, outputFile)
+            srcFile.copyTo(cacheIn, overwrite = true)
         if (cacheOut.exists()) cacheOut.delete()
 
         val finalCmd = cmd.replace("{in}", cacheIn.absolutePath).replace("{out}", cacheOut.absolutePath)
