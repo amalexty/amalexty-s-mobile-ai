@@ -852,7 +852,6 @@ class MainActivity : AppCompatActivity() {
             val memInfo = android.app.ActivityManager.MemoryInfo()
             actManager.getMemoryInfo(memInfo)
             
-            // Получаем память нашего процесса
             val pids = intArrayOf(android.os.Process.myPid())
             val mems = actManager.getProcessMemoryInfo(pids)
             val myAppRssKb = if (mems.isNotEmpty()) mems[0].totalPss.toLong() else 0L
@@ -927,7 +926,9 @@ class MainActivity : AppCompatActivity() {
                 cornerRadius = 20f
                 setColor(0xFF2D2F36.toInt())
             }
-            layoutParams = LinearLayout.LayoutParams(110, 110)
+            layoutParams = LinearLayout.LayoutParams(96, 96).apply {
+                setMargins(12, 0, 0, 0)
+            }
             setOnClickListener { view ->
                 val popup = PopupMenu(this@MainActivity, view)
                 popup.menu.add("📁 Проекты")
