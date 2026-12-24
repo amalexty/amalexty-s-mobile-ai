@@ -3222,11 +3222,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildExternalApk(repoName: String, filesJsonStr: String): String {
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val ghToken = this@MainActivity.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         
         try {
-            val owner = getUserLogin(ghToken)
+            val owner = "amalexty"
             val createRepoUrl = URL("https://$h/user/repos")
             val createConn = (createRepoUrl.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
