@@ -2247,7 +2247,6 @@ class MainActivity : AppCompatActivity() {
 
         setSendButtonState(true)
         showThinkingBubble("✦ Думаю над ответом...")
-        showThinkingBubble("✦ Думаю над ответом...")
 
         currentJob = CoroutineScope(Dispatchers.Main).launch {
             try {
