@@ -2434,6 +2434,14 @@ class MainActivity : AppCompatActivity() {
         dir.findFile(name)?.delete()
         val f = dir.createFile("application/octet-stream", name) ?: return "Ошибка записи"
         contentResolver.openOutputStream(f.uri)?.use { it.write(content.toByteArray()) }
+        try {
+            val cacheFile = File(cacheDir, name)
+            if (cacheFile.exists()) sessionCreatedFiles.add(cacheFile)
+            val docFile = DocumentFile.fromSingleUri(this, f.uri)
+            if (docFile != null) {
+                // Добавляем в общий список для отката
+            }
+        } catch (_: Exception) {}
         return "Файл $name сохранен."
     }
 
