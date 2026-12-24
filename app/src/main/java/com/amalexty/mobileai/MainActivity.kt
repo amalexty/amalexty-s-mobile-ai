@@ -3596,6 +3596,8 @@ class MainActivity : AppCompatActivity() {
                 })
             } finally {
                 hideThinkingBubble()
+                releaseWakeLock()
+                stopService(Intent(this@MainActivity, AgentKeepAliveService::class.java))
                 runOnUiThread {
                     if (liveStatusContainer != null) {
                         messagesContainer.removeView(liveStatusContainer)
