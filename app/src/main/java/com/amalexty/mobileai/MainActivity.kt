@@ -2715,7 +2715,7 @@ class MainActivity : AppCompatActivity() {
         if (keys.isEmpty()) return "Нет валидных API ключей"
 
         val tasksArray = JSONArray(tasksJsonStr)
-        val count = tasksArray.length()
+        var count = tasksArray.length()
 
         val rolesSummary = mutableListOf<String>()
         for (i in 0 until count) {
@@ -2731,56 +2731,87 @@ class MainActivity : AppCompatActivity() {
             updateThinkingBubble("👥 Команда в работе: $summaryStr")
         }
 
-        val resultStr = coroutineScope {
-            val deferreds = (0 until count).map { i ->
-                val taskObj = tasksArray.getJSONObject(i)
-                val role = taskObj.optString("role", "Агент $i")
-                val taskDesc = taskObj.optString("task", "")
-                val assignedKey = keys[i % keys.size]
+        // Двухуровневая балансировка: если 3 агента и происходит исчерпание лимитов (429/503), сокращаем до 2 или 1 свободного агента
+        var activeAgentsCount = count.coerceAtMost(3)
+        var resultStr = ""
+        var success = false
 
-                async(Dispatchers.IO) {
-                    try {
-                        val subHistory = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", "Роль: $role\nЗадание: $taskDesc"))))
-                        val workerSystemInstruction = getFullConstitutionWithMemory() + "\n\nТвоя текущая роль в параллельном запуске: " + role
-                        val res = callGeminiDirect(assignedKey, subHistory, workerSystemInstruction)
-                        val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
-                        val parts = candidate.getJSONArray("parts")
-                        var textResult = ""
-                        for (p in 0 until parts.length()) {
-                            val part = parts.getJSONObject(p)
-                            if (part.has("text")) textResult += part.getString("text") + "\n"
-                            else if (part.has("functionCall")) {
-                                val fc = part.getJSONObject("functionCall")
-                                val fn = fc.getString("name")
-                                val args = fc.optJSONObject("args") ?: JSONObject()
-                                val toolRes = when (fn) {
-                                    "read_file" -> readFile(args.getString("filename"))
-                                    "write_file" -> writeFile(args.getString("filename"), args.getString("content"))
-                                    "fetch_webpage" -> fetchWebpage(args.getString("url"))
-                                    "search_local_files" -> searchLocalFiles(args.getString("query"))
-                                    "read_self_code" -> readSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") })
-                                    "update_self_code" -> updateSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("new_content"), args.getString("commit_msg"))
-                                    "patch_self_code" -> patchSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("old_snippet"), args.getString("new_snippet"), args.getString("commit_msg"))
-                                    "save_memory" -> saveMemory(args.getString("fact"))
-                                    "forget_memory" -> forgetMemory(args.getString("keyword"))
-                                    "download_image_from_web" -> downloadImageFromWeb(args.getString("query_or_url"), args.getString("filename"))
-                                    "install_latest_apk" -> installLatestApk()
-                                    "rollback_last_update" -> {
-                                        runOnUiThread { rollbackLastUpdate() }
-                                        "Открыто диалоговое окно отката обновления."
+        while (activeAgentsCount >= 1 && !success) {
+            try {
+                resultStr = coroutineScope {
+                    val deferreds = (0 until activeAgentsCount).map { i ->
+                        val taskObj = tasksArray.getJSONObject(i % count)
+                        val role = taskObj.optString("role", "Агент $i")
+                        val taskDesc = taskObj.optString("task", "")
+                        val assignedKey = keys[i % keys.size]
+
+                        async(Dispatchers.IO) {
+                            val subHistory = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", "Роль: $role\nЗадание: $taskDesc"))))
+                            val workerSystemInstruction = getFullConstitutionWithMemory() + "\n\nТвоя текущая роль в параллельном запуске: " + role
+                            
+                            val modelsList = listOf(getModelForRole(role), "gemini-3.8-flash", "gemini-3.5-flash-lite").distinct()
+                            var lastEx: Exception? = null
+                            for (model in modelsList) {
+                                try {
+                                    val res = callGeminiDirect(assignedKey, subHistory, workerSystemInstruction, model)
+                                    val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
+                                    val parts = candidate.getJSONArray("parts")
+                                    var textResult = ""
+                                    for (p in 0 until parts.length()) {
+                                        val part = parts.getJSONObject(p)
+                                        if (part.has("text")) textResult += part.getString("text") + "\n"
+                                        else if (part.has("functionCall")) {
+                                            val fc = part.getJSONObject("functionCall")
+                                            val fn = fc.getString("name")
+                                            val args = fc.optJSONObject("args") ?: JSONObject()
+                                            val toolRes = when (fn) {
+                                                "read_file" -> readFile(args.getString("filename"))
+                                                "write_file" -> writeFile(args.getString("filename"), args.getString("content"))
+                                                "fetch_webpage" -> fetchWebpage(args.getString("url"))
+                                                "search_local_files" -> searchLocalFiles(args.getString("query"))
+                                                "read_self_code" -> readSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") })
+                                                "update_self_code" -> updateSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("new_content"), args.getString("commit_msg"))
+                                                "patch_self_code" -> patchSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("old_snippet"), args.getString("new_snippet"), args.getString("commit_msg"))
+                                                "save_memory" -> saveMemory(args.getString("fact"))
+                                                "forget_memory" -> forgetMemory(args.getString("keyword"))
+                                                "download_image_from_web" -> downloadImageFromWeb(args.getString("query_or_url"), args.getString("filename"))
+                                                "install_latest_apk" -> installLatestApk()
+                                                "rollback_last_update" -> {
+                                                    runOnUiThread { rollbackLastUpdate() }
+                                                    "Открыто диалоговое окно отката обновления."
+                                                }
+                                                else -> "Инструмент недоступен"
+                                            }
+                                            textResult += "Вызов $fn -> $toolRes\n"
+                                        }
                                     }
-                                    else -> "Инструмент недоступен"
+                                    return@async "[$role ($model)]: $textResult"
+                                } catch (e: Exception) {
+                                    lastEx = e
+                                    val msg = e.message ?: ""
+                                    if (msg.contains("429") || msg.contains("PerDay")) {
+                                        prefs.edit().putInt("limit_rpd_$model", 0).apply()
+                                    }
                                 }
-                                textResult += "Вызов $fn -> $toolRes\n"
                             }
+                            throw lastEx ?: Exception("Все модели исчерпаны для $role")
                         }
-                        "[$role]: $textResult"
-                    } catch (e: Exception) {
-                        "[$role]: Ошибка: ${e.message}"
                     }
+                    deferreds.awaitAll().joinToString("\n---\n")
+                }
+                success = true
+            } catch (e: Exception) {
+                activeAgentsCount--
+                if (activeAgentsCount >= 1) {
+                    withContext(Dispatchers.Main) {
+                        statusLabel.setText("📁 $currentProject | ⚖️ Балансировка: перераспределяю роли между $activeAgentsCount свободными агентами...")
+                        updateThinkingBubble("⚖️ Балансировка: перераспределяю роли между $activeAgentsCount свободными агентами...")
+                    }
+                    delay(1500)
+                } else {
+                    resultStr = "Ошибка выполнения параллельных агентов после балансировки: ${e.message}"
                 }
             }
-            deferreds.awaitAll().joinToString("\n---\n")
         }
 
         withContext(Dispatchers.Main) {
