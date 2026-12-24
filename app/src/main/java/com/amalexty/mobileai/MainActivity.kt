@@ -2012,11 +2012,9 @@ class MainActivity : AppCompatActivity() {
         if (isRunning) {
             btnSend.setText("➤")
             bg?.setColor(0xFF0A84FF.toInt())
-            if (::btnStopAll.isInitialized) btnStopAll.visibility = View.VISIBLE
         } else {
             btnSend.setText("➤")
             bg?.setColor(0xFF0A84FF.toInt())
-            if (::btnStopAll.isInitialized) btnStopAll.visibility = View.GONE
             hideThinkingBubble()
         }
     }
