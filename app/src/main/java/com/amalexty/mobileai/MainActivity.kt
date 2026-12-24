@@ -593,7 +593,7 @@ class MainActivity : AppCompatActivity() {
             ramMeter.setText("🧠 ОЗУ: я ($myAppMb МБ) / общая ($usedMb / $totalMb МБ)")
         } catch (_: Exception) {}
 
-        val curModel = prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+        val curModel = prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
         val modelMeter = TextView(this).apply {
             setText("🤖 $curModel")
             setTextColor(0xFFD2E3FC.toInt())
@@ -1182,7 +1182,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 10, 0, 10)
         }
 
-        val availableModels = arrayOf("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash")
+        val availableModels = arrayOf("gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite")
 
         fun addRoleSelector(label: String, prefKey: String, defaultModel: String): Spinner {
             val tv = TextView(this).apply {
@@ -1202,8 +1202,8 @@ class MainActivity : AppCompatActivity() {
             return spinner
         }
 
-        val spLead = addRoleSelector("👑 Тимлид-Архитектор:", "role_model_lead", "gemini-3.8-flash")
-        val spCoder = addRoleSelector("💻 Кодер:", "role_model_coder", "gemini-3.8-flash")
+        val spLead = addRoleSelector("👑 Тимлид-Архитектор:", "role_model_lead", "gemini-3.5-flash-lite")
+        val spCoder = addRoleSelector("💻 Кодер:", "role_model_coder", "gemini-3.5-flash-lite")
         val spQa = addRoleSelector("🔍 Ресерчер-QA:", "role_model_qa", "gemini-3.5-flash-lite")
 
         box.addView(modeCards[0])
@@ -2626,19 +2626,19 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val mode = prefs.getString("model_routing_mode", "auto") ?: "auto"
         if (mode == "single") {
-            return prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+            return prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
         }
         if (mode == "manual") {
             return when {
-                roleName.contains("Архитектор") || roleName.contains("Тимлид") -> prefs.getString("role_model_lead", "gemini-3.8-flash") ?: "gemini-3.8-flash"
-                roleName.contains("Кодер") -> prefs.getString("role_model_coder", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+                roleName.contains("Архитектор") || roleName.contains("Тимлид") -> prefs.getString("role_model_lead", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
+                roleName.contains("Кодер") -> prefs.getString("role_model_coder", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
                 else -> prefs.getString("role_model_qa", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
             }
         }
         // Автовыбор (Умный роутинг)
         return when {
-            roleName.contains("Архитектор") || roleName.contains("Тимлид") -> "gemini-3.8-flash"
-            roleName.contains("Кодер") -> "gemini-3.8-flash"
+            roleName.contains("Архитектор") || roleName.contains("Тимлид") -> "gemini-3.5-flash-lite"
+            roleName.contains("Кодер") -> "gemini-3.5-flash-lite"
             else -> "gemini-3.5-flash-lite"
         }
     }
@@ -2648,8 +2648,8 @@ class MainActivity : AppCompatActivity() {
         if (keys.isEmpty()) throw Exception("Не указан Gemini API Key")
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        val currentModel = customModel ?: prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
-        val fallbackModels = listOf(currentModel, "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-3.8-flash").distinct()
+        val currentModel = customModel ?: prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
+        val fallbackModels = listOf(currentModel, "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite").distinct()
 
         var lastErr: Exception? = null
         for (model in fallbackModels) {
@@ -2715,7 +2715,7 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "send_notification").put("description", "Отправить системное Push-уведомление Android со звуком и вибро").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("title", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("title").put("message"))))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        val modelName = overrideModel ?: prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+        val modelName = overrideModel ?: prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
         
         val payload = JSONObject().put("contents", history).put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
@@ -3067,7 +3067,7 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "send_notification").put("description", "Отправить системное Push-уведомление Android").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("title", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("title").put("message"))))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        val modelName = overrideModel ?: prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+        val modelName = overrideModel ?: prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
 
         val payload = JSONObject()
             .put("contents", customHistory)
