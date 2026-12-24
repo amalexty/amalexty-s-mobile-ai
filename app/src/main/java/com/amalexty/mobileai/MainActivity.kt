@@ -232,6 +232,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+        private var thinkingStartTime: Long = 0L
+    private var thinkingSeconds: Int = 0
+    private var thinkingAnimator: android.animation.ObjectAnimator? = null
+    private var thinkingStatusText: TextView? = null
+    private var thinkingTimerText: TextView? = null
+    private var thinkingBubbleView: View? = null
+    private var liveStatusView: TextView? = null
+    private var thinkingTimerJob: kotlinx.coroutines.Job? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
