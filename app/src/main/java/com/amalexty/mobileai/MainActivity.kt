@@ -94,6 +94,11 @@ class MainActivity : AppCompatActivity() {
     private var currentProject = "Основной"
     private var lastDownloadedApk: File? = null
     
+    private var hasCancelledDraft = false
+    private var draftInitialShas = mutableMapOf<String, String>()
+    private var draftCreatedFiles = mutableListOf<File>()
+    private var lastCancelledPrompt = ""
+    
     private lateinit var messagesContainer: LinearLayout
     private lateinit var scrollView: ScrollView
     private lateinit var inputEdit: EditText
