@@ -1281,6 +1281,19 @@ class MainActivity : AppCompatActivity() {
             Triple("single", "📌 Одна модель для всех", "Принудительный выбор одной конкретной модели.")
         )
 
+        // Функция подсчета остатка лимитов (RPM / RPD) для модели
+        fun getModelLimitsStatus(modelName: String): String {
+            val key = "limit_status_$modelName"
+            val lastResetDay = prefs.getLong("limit_day_$modelName", 0L)
+            val currentDay = System.currentTimeMillis() / (24 * 3600 * 1000L)
+            if (currentDay > lastResetDay) {
+                prefs.edit().putLong("limit_day_$modelName", currentDay).putInt("limit_rpd_$modelName", 500).putInt("limit_rpm_$modelName", 15).apply()
+            }
+            val rpd = prefs.getInt("limit_rpd_$modelName", 500)
+            val rpm = prefs.getInt("limit_rpm_$modelName", 15)
+            return if (rpd > 0 && rpm > 0) "🟢 ~$rpm/15 мин • ~$rpd/500 дн" else "🔴 0/500 дн"
+        }
+
         val modeCards = mutableListOf<LinearLayout>()
         for (m in modes) {
             val card = LinearLayout(this).apply {
@@ -1320,29 +1333,49 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 10, 0, 10)
         }
 
-        val availableModels = arrayOf("gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite")
+        val availableModels = arrayOf("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash-lite")
 
         fun addRoleSelector(label: String, prefKey: String, defaultModel: String): Spinner {
+            val rowLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    setMargins(0, 4, 0, 4)
+                }
+            }
             val tv = TextView(this).apply {
                 setText(label)
                 setTextColor(0xFF8AB4F8.toInt())
                 textSize = 12f
-                setPadding(0, 8, 0, 4)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val limitTv = TextView(this).apply {
+                setText(getModelLimitsStatus(defaultModel))
+                textSize = 11f
+                setPadding(8, 0, 8, 0)
             }
             val spinner = Spinner(this).apply {
                 adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, availableModels)
                 val currentSaved = prefs.getString(prefKey, defaultModel)
                 val idx = availableModels.indexOf(currentSaved)
                 if (idx >= 0) setSelection(idx)
+                onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                        limitTv.setText(getModelLimitsStatus(availableModels[position]))
+                    }
+                    override fun onNothingSelected(parent: AdapterView<*>?) {}
+                }
             }
-            manualContainer.addView(tv)
-            manualContainer.addView(spinner)
+            rowLayout.addView(tv)
+            rowLayout.addView(limitTv)
+            rowLayout.addView(spinner)
+            manualContainer.addView(rowLayout)
             return spinner
         }
 
-        val spLead = addRoleSelector("👑 Тимлид-Архитектор:", "role_model_lead", "gemini-3.5-flash-lite")
-        val spCoder = addRoleSelector("💻 Кодер:", "role_model_coder", "gemini-3.5-flash-lite")
-        val spQa = addRoleSelector("🔍 Ресерчер-QA:", "role_model_qa", "gemini-3.5-flash-lite")
+        val spLead = addRoleSelector("👑 Тимлид", "role_model_lead", "gemini-3.5-flash-lite")
+        val spCoder = addRoleSelector("💻 Кодер", "role_model_coder", "gemini-3.5-flash-lite")
+        val spQa = addRoleSelector("🔍 QA", "role_model_qa", "gemini-3.5-flash-lite")
 
         box.addView(modeCards[0])
         box.addView(modeCards[1])
