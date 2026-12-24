@@ -559,10 +559,17 @@ class MainActivity : AppCompatActivity() {
             val actManager = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
             val memInfo = android.app.ActivityManager.MemoryInfo()
             actManager.getMemoryInfo(memInfo)
-            val usedMem = memInfo.totalMem - memInfo.availMem
-            val usedMb = usedMem / (1024 * 1024)
+            
+            // Получаем память нашего процесса
+            val pids = intArrayOf(android.os.Process.myPid())
+            val mems = actManager.getProcessMemoryInfo(pids)
+            val myAppRssKb = if (mems.isNotEmpty()) mems[0].totalPss.toLong() else 0L
+            val myAppMb = myAppRssKb / 1024
+
             val totalMb = memInfo.totalMem / (1024 * 1024)
-            ramMeter.setText("🧠 ОЗУ: $usedMb / $totalMb МБ (${((usedMem * 100) / memInfo.totalMem)}%)")
+            val usedMb = (memInfo.totalMem - memInfo.availMem) / (1024 * 1024)
+            
+            ramMeter.setText("🧠 ОЗУ: я ($myAppMb МБ) / общая ($usedMb / $totalMb МБ)")
         } catch (_: Exception) {}
 
         val curModel = prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
