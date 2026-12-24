@@ -1,5 +1,11 @@
 package com.amalexty.mobileai
 
+import android.view.*
+import android.widget.*
+import android.graphics.*
+import android.graphics.drawable.*
+
+
 import android.app.AlertDialog
 import android.app.NotificationChannel
 import android.app.NotificationManager
