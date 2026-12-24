@@ -2379,6 +2379,7 @@ class MainActivity : AppCompatActivity() {
                         withContext(Dispatchers.Main) {
                             val percent = (attempts * 100 / 25).coerceAtMost(98)
                             buildStatusMeter.setText("🟡 Сборка ($percent%)")
+                            AgentKeepAliveService.updateNotification(this@MainActivity, "Mobile AI", "Сборка APK на GitHub ($percent%)", percent, 100, false)
                         }
 
                         if (status == "completed") {
