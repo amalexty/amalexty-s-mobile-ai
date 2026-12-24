@@ -902,6 +902,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        tasksContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(16, 8, 16, 8)
+            setBackgroundColor(0xFF15161A.toInt())
+        }
+
         val bottomBar = LinearLayout(this).apply { 
             orientation = LinearLayout.HORIZONTAL
             setPadding(16, 12, 16, 24)
@@ -946,37 +952,53 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        btnSend = Button(this).apply {
-            setText("▶")
+        val btnStopAll = Button(this).apply {
+            setText("⏹")
             textSize = 16f
             setTextColor(0xFFFFFFFF.toInt())
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 28f
-                setColor(0xFF8AB4F8.toInt())
+                setColor(0xFFFF453A.toInt())
+            }
+            layoutParams = LinearLayout.LayoutParams(110, 110)
+            setOnClickListener {
+                currentJob?.cancel()
+                currentJob = null
+                cleanupHistoryOnError()
+                appendMessage("Система", "[Все задачи остановлены]", false, null, null)
+                setSendButtonState(false)
+            }
+        }
+
+        btnSend = Button(this).apply {
+            setText("➤")
+            textSize = 16f
+            setTextColor(0xFFFFFFFF.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 28f
+                setColor(0xFF0A84FF.toInt())
             }
             layoutParams = LinearLayout.LayoutParams(110, 110)
             setOnClickListener { 
-                val job = currentJob
-                if (job != null && job.isActive) {
-                    job.cancel()
-                    currentJob = null
-                    cleanupHistoryOnError()
-                    appendMessage("Система", "[Запрос отменен]", false, null, null)
-                    setSendButtonState(false)
-                } else {
-                    sendMessage(inputEdit.text.toString().trim(), attachedFileUri, attachedMimeType)
+                val text = inputEdit.text.toString().trim()
+                if (text.isNotEmpty() || attachedFileUri != null) {
+                    addTaskToQueue(text)
+                    sendMessage(text, attachedFileUri, attachedMimeType)
                 }
             } 
         }
 
         bottomBar.addView(btnAttach)
         bottomBar.addView(inputEdit)
+        bottomBar.addView(btnStopAll)
         bottomBar.addView(btnSend)
 
         root.addView(topBar)
         root.addView(scrollWrapper)
         root.addView(webView)
+        root.addView(tasksContainer)
         root.addView(attachmentLabel)
         root.addView(bottomBar)
         setContentView(root)
