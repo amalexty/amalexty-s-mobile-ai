@@ -1126,10 +1126,46 @@ class MainActivity : AppCompatActivity() {
                 return "Ошибка обновления файла репозитория (HTTP ${putConn.responseCode}): $err"
             }
             
-            // Триггер сборки workflow
+            // Принудительный запуск сборки workflow через trigger_repo_build и POST-запрос
             triggerRepoBuild(targetRepo)
 
-            // Цикл отслеживания статуса сборки в liveStatusView
+            try {
+                val dispatchUrl = URL("https://$h/repos/$targetRepo/actions/workflows/build.yml/dispatches")
+                val dConn = (dispatchUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("Authorization", "Bearer $ghToken")
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("Content-Type", "application/json")
+                    doOutput = true
+                }
+                val pLoad = JSONObject().put("ref", "main")
+                dConn.outputStream.use { it.write(pLoad.toString().toByteArray()) }
+                if (dConn.responseCode == 404 || dConn.responseCode == 422) {
+                    val wfListUrl = URL("https://$h/repos/$targetRepo/actions/workflows")
+                    val wfConn = (wfListUrl.openConnection() as HttpURLConnection).apply {
+                        setRequestProperty("Authorization", "Bearer $ghToken")
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                    }
+                    if (wfConn.responseCode in 200..299) {
+                        val wfJson = JSONObject(wfConn.inputStream.bufferedReader().use { it.readText() })
+                        val wfs = wfJson.getJSONArray("workflows")
+                        if (wfs.length() > 0) {
+                            val wfId = wfs.getJSONObject(0).getLong("id")
+                            val disp2 = URL("https://$h/repos/$targetRepo/actions/workflows/$wfId/dispatches")
+                            val c2 = (disp2.openConnection() as HttpURLConnection).apply {
+                                requestMethod = "POST"
+                                setRequestProperty("Authorization", "Bearer $ghToken")
+                                setRequestProperty("Accept", "application/vnd.github+json")
+                                setRequestProperty("Content-Type", "application/json")
+                                doOutput = true
+                            }
+                            c2.outputStream.use { it.write(pLoad.toString().toByteArray()) }
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+
+            // Цикл отслеживания статуса сборки в liveStatusText
             scope.launch(Dispatchers.IO) {
                 var checks = 0
                 while (checks < 15) {
