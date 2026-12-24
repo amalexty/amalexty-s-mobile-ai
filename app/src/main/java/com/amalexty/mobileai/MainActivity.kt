@@ -2221,6 +2221,8 @@ class MainActivity : AppCompatActivity() {
         lastUserText = text; lastUserUri = mediaUri; lastUserMime = mimeType
         inputEdit.setText("")
         attachedFileUri = null; attachedMimeType = null
+        attachedFileName = null
+        attachmentLabel.visibility = View.GONE
         
         appendMessage("Вы", text.ifEmpty { "[Медиафайл]" }, true, mediaUri, mimeType)
 
