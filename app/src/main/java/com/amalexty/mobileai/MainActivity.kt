@@ -2177,8 +2177,32 @@ class MainActivity : AppCompatActivity() {
                                             setRequestProperty("Accept", "application/octet-stream")
                                         }
                                         val apkFile = File(cacheDir, "update.apk")
+                                        val total = dlConn.contentLengthLong
+                                        var downloaded = 0L
+                                        var lastUpdateTime = 0L
                                         dlConn.inputStream.use { inp ->
-                                            apkFile.outputStream().use { out -> inp.copyTo(out) }
+                                            apkFile.outputStream().use { out ->
+                                                val buffer = ByteArray(8192)
+                                                var bytesRead: Int
+                                                while (true) {
+                                                    bytesRead = inp.read(buffer)
+                                                    if (bytesRead == -1) break
+                                                    out.write(buffer, 0, bytesRead)
+                                                    downloaded += bytesRead
+                                                    val now = System.currentTimeMillis()
+                                                    if (now - lastUpdateTime > 250) {
+                                                        lastUpdateTime = now
+                                                        withContext(Dispatchers.Main) {
+                                                            if (total > 0) {
+                                                                val pct = ((downloaded * 100) / total).toInt()
+                                                                buildStatusMeter.setText("📥 Скачивание APK: $pct% (${String.format("%.1f", downloaded / 1048576.0)} / ${String.format("%.1f", total / 1048576.0)} МБ)")
+                                                            } else {
+                                                                buildStatusMeter.setText("📥 Скачивание APK: ${String.format("%.1f", downloaded / 1048576.0)} МБ...")
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                         withContext(Dispatchers.Main) {
                                             buildStatusMeter.setText("🟢 Обновление готово")
