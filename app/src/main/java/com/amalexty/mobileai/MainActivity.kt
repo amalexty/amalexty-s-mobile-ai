@@ -2277,7 +2277,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         withContext(Dispatchers.Main) {
-            appendMessage("Система", "✅ Команда завершила этап, Архитектор проверяет результат...", false, null, null)
+            statusLabel.setText("📁 $currentProject | 🔍 Архитектор проверяет результат...")
+            updateThinkingBubble("🔍 Архитектор проверяет результат...")
         }
 
         return resultStr
