@@ -3143,7 +3143,7 @@ class MainActivity : AppCompatActivity() {
             updateThinkingBubble("👥 Команда в работе: $summaryStr")
         }
 
-        // Двухуровневая балансировка: если 3 агента и происходит исчерпание лимитов (429/503), сокращаем до 2 или 1 свободного агента
+        // Двухуровневая балансировка (3 -> 2 -> 1) с автоотслеживанием лимитов (429 / PerDay / Quota)
         var activeAgentsCount = count.coerceAtMost(3)
         var resultStr = ""
         var success = false
@@ -3153,7 +3153,7 @@ class MainActivity : AppCompatActivity() {
                 resultStr = coroutineScope {
                     val deferreds = (0 until activeAgentsCount).map { i ->
                         val taskObj = tasksArray.getJSONObject(i % count)
-                        val role = taskObj.optString("role", "Агент $i")
+                        val role = if (activeAgentsCount == 1) "Тимлид + QA + Кодер" else if (activeAgentsCount == 2 && i == 0) "Тимлид + QA" else taskObj.optString("role", "Агент $i")
                         val taskDesc = taskObj.optString("task", "")
                         val assignedKey = keys[i % keys.size]
 
@@ -3161,9 +3161,13 @@ class MainActivity : AppCompatActivity() {
                             val subHistory = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", "Роль: $role\nЗадание: $taskDesc"))))
                             val workerSystemInstruction = getFullConstitutionWithMemory() + "\n\nТвоя текущая роль в параллельном запуске: " + role
                             
-                            val modelsList = listOf(getModelForRole(role), "gemini-3.8-flash", "gemini-3.5-flash-lite").distinct()
+                            val modelsList = listOf("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.1-pro-preview").distinct()
                             var lastEx: Exception? = null
                             for (model in modelsList) {
+                                val limitKeyRpd = "limit_rpd_$model"
+                                val limitKeyRpm = "limit_rpm_$model"
+                                if (prefs.getInt(limitKeyRpd, 500) <= 0) continue
+
                                 try {
                                     val res = callGeminiDirect(assignedKey, subHistory, workerSystemInstruction, model)
                                     val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
@@ -3201,8 +3205,10 @@ class MainActivity : AppCompatActivity() {
                                 } catch (e: Exception) {
                                     lastEx = e
                                     val msg = e.message ?: ""
-                                    if (msg.contains("429") || msg.contains("PerDay")) {
-                                        prefs.edit().putInt("limit_rpd_$model", 0).apply()
+                                    if (msg.contains("429") || msg.contains("PerDay") || msg.contains("PerMonth") || msg.contains("Quota") || msg.contains("RESOURCE_EXHAUSTED")) {
+                                        prefs.edit().putInt(limitKeyRpd, 0).apply()
+                                    } else if (msg.contains("PerMinute")) {
+                                        prefs.edit().putInt(limitKeyRpm, 0).apply()
                                     }
                                 }
                             }
@@ -3216,12 +3222,12 @@ class MainActivity : AppCompatActivity() {
                 activeAgentsCount--
                 if (activeAgentsCount >= 1) {
                     withContext(Dispatchers.Main) {
-                        statusLabel.setText("📁 $currentProject | ⚖️ Балансировка: перераспределяю роли между $activeAgentsCount свободными агентами...")
-                        updateThinkingBubble("⚖️ Балансировка: перераспределяю роли между $activeAgentsCount свободными агентами...")
+                        statusLabel.setText("📁 $currentProject | ⚖️ Лимиты слота исчерпаны — перераспределяю задачи между оставшимися агентами ($activeAgentsCount)...")
+                        updateThinkingBubble("⚖️ Лимиты слота исчерпаны — перераспределяю задачи между оставшимися агентами ($activeAgentsCount)...")
                     }
-                    delay(1500)
+                    delay(2000)
                 } else {
-                    resultStr = "Ошибка выполнения параллельных агентов после балансировки: ${e.message}"
+                    resultStr = "Ошибка выполнения параллельных агентов после исчерпания всех лимитов: ${e.message}"
                 }
             }
         }
