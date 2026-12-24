@@ -451,7 +451,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tasksContainer: LinearLayout
 
     private fun addTaskToQueue(prompt: String) {
-        val taskObj = JSONObject().put("id", System.currentTimeMillis()).put("prompt", prompt).put("status", "pending")
+        val taskObj = JSONObject()
+            .put("id", System.currentTimeMillis())
+            .put("prompt", prompt)
+            .put("status", "pending")
+            .put("isExpanded", false)
+            .put("steps", JSONArray().put("Анализ задачи").put("Выполнение действий").put("Проверка результатов"))
         allTasks.add(taskObj)
         renderTasksQueue()
     }
