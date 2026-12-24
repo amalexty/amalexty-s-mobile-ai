@@ -2700,35 +2700,53 @@ class MainActivity : AppCompatActivity() {
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val currentModel = customModel ?: prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
-        val fallbackModels = listOf(currentModel, "gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite").distinct()
+        val fallbackModels = listOf(currentModel, "gemini-3.8-flash", "gemini-3.5-flash-lite").distinct()
 
         var lastErr: Exception? = null
         for (model in fallbackModels) {
             for (keyIndex in keys.indices) {
                 val key = keys[(keyPoolIndex + keyIndex) % keys.size]
-                try {
-                    updateThinkingBubble("🤖 Вызываю модель $model (ключ ${key.take(6)})...")
-                    val res = callGeminiFull(key, model)
-                    keyPoolIndex = (keyPoolIndex + keyIndex + 1) % keys.size
-                    if (model != currentModel) {
-                        prefs.edit().putString("gemini_model", model).apply()
-                        runOnUiThread {
-                            Toast.makeText(this@MainActivity, "🔄 Квота исчерпана — переключился на $model", Toast.LENGTH_LONG).show()
+                var retries = 0
+                while (retries < 3) {
+                    try {
+                        updateThinkingBubble("🤖 Вызываю модель $model (ключ ${key.take(6)})...")
+                        val res = callGeminiFull(key, model)
+                        keyPoolIndex = (keyPoolIndex + keyIndex + 1) % keys.size
+                        if (model != currentModel) {
+                            prefs.edit().putString("gemini_model", model).apply()
+                            runOnUiThread {
+                                Toast.makeText(this@MainActivity, "🔄 Квота исчерпана — переключился на $model", Toast.LENGTH_LONG).show()
+                            }
                         }
-                    }
-                    return res
-                } catch (e: Exception) {
-                    lastErr = e
-                    val msg = e.message ?: ""
-                    if (msg.contains("429") || msg.contains("503") || msg.contains("404")) {
-                        // Пробуем следующий ключ на этой же модели
-                        continue
-                    } else if (msg.contains("IOException") || msg.contains("SocketTimeout") || msg.contains("timeout")) {
-                        delay(2000)
-                        continue
-                    } else {
-                        // Для других критических ошибок пробуем следующий ключ/модель
-                        continue
+                        return res
+                    } catch (e: Exception) {
+                        lastErr = e
+                        val msg = e.message ?: ""
+                        if (msg.contains("429") || msg.contains("PerMinute") || msg.contains("RESOURCE_EXHAUSTED")) {
+                            var waitSec = 15
+                            try {
+                                val regex = Regex("retryAfterDelay.*?(\\d+)s", RegexOption.IGNORE_CASE)
+                                val match = regex.find(msg)
+                                if (match != null) {
+                                    waitSec = match.groupValues[1].toInt().coerceAtLeast(5)
+                                }
+                            } catch (_: Exception) {}
+
+                            for (sec in waitSec downTo 1) {
+                                updateThinkingBubble("⏳ Лимит токенов (429). Ожидание повтора через $sec сек...")
+                                delay(1000)
+                            }
+                            retries++
+                            continue
+                        } else if (msg.contains("503") || msg.contains("404")) {
+                            break
+                        } else if (msg.contains("IOException") || msg.contains("SocketTimeout") || msg.contains("timeout")) {
+                            delay(2000)
+                            retries++
+                            continue
+                        } else {
+                            break
+                        }
                     }
                 }
             }
