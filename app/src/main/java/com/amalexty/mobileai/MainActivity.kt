@@ -892,17 +892,24 @@ class MainActivity : AppCompatActivity() {
             }
             layoutParams = LinearLayout.LayoutParams(110, 110)
             setOnClickListener { 
-                val job = currentJob
-                if (job != null && job.isActive) {
-                    job.cancel()
-                    currentJob = null
-                    cleanupHistoryOnError()
-                    appendMessage("Система", "[Запрос отменен]", false, null, null)
-                    setSendButtonState(false)
-                } else {
-                    sendMessage(inputEdit.text.toString().trim(), attachedFileUri, attachedMimeType)
-                }
+                sendMessage(inputEdit.text.toString().trim(), attachedFileUri, attachedMimeType)
             } 
+        }
+
+        btnStopAll = Button(this).apply {
+            setText("⏹")
+            textSize = 16f
+            setTextColor(0xFFFFFFFF.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 28f
+                setColor(0xFFFF453A.toInt())
+            }
+            layoutParams = LinearLayout.LayoutParams(110, 110).apply { setMargins(8, 0, 0, 0) }
+            visibility = View.GONE
+            setOnClickListener {
+                stopAllTasksAndRollback()
+            }
         }
 
         bottomBar.addView(btnAttach)
