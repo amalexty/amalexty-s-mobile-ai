@@ -2196,9 +2196,9 @@ class MainActivity : AppCompatActivity() {
                                                 if (fc.getString("name") == "patch_self_code" || fc.getString("name") == "update_self_code") {
                                                     val args = fc.getJSONObject("args")
                                                     if (fc.getString("name") == "patch_self_code") {
-                                                        patchSelfCode(args.getString("path"), args.getString("old_snippet"), args.getString("new_snippet"), args.getString("commit_msg"))
+                                                        patchSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("old_snippet"), args.getString("new_snippet"), args.getString("commit_msg"))
                                                     } else {
-                                                        updateSelfCode(args.getString("path"), args.getString("content"), args.getString("commit_msg"))
+                                                        updateSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("content"), args.getString("commit_msg"))
                                                     }
                                                 }
                                             }
@@ -2417,9 +2417,9 @@ class MainActivity : AppCompatActivity() {
                                     "write_file" -> writeFile(args.getString("filename"), args.getString("content"))
                                     "fetch_webpage" -> fetchWebpage(args.getString("url"))
                                     "search_local_files" -> searchLocalFiles(args.getString("query"))
-                                    "read_self_code" -> readSelfCode(args.getString("path"))
-                                    "update_self_code" -> updateSelfCode(args.getString("path"), args.getString("new_content"), args.getString("commit_msg"))
-                                    "patch_self_code" -> patchSelfCode(args.getString("path"), args.getString("old_snippet"), args.getString("new_snippet"), args.getString("commit_msg"))
+                                    "read_self_code" -> readSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") })
+                                    "update_self_code" -> updateSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("new_content"), args.getString("commit_msg"))
+                                    "patch_self_code" -> patchSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("old_snippet"), args.getString("new_snippet"), args.getString("commit_msg"))
                                     "save_memory" -> saveMemory(args.getString("fact"))
                                     "forget_memory" -> forgetMemory(args.getString("keyword"))
                                     "download_image_from_web" -> downloadImageFromWeb(args.getString("query_or_url"), args.getString("filename"))
@@ -2641,9 +2641,9 @@ class MainActivity : AppCompatActivity() {
                                     "list_files" -> listFiles()
                                     "search_local_files" -> searchLocalFiles(args.getString("query"))
                                     "fetch_webpage" -> fetchWebpage(args.getString("url"))
-                                    "read_self_code" -> readSelfCode(args.getString("path"))
-                                    "update_self_code" -> updateSelfCode(args.getString("path"), args.getString("new_content"), args.optString("commit_msg", "Self update"))
-                                    "patch_self_code" -> patchSelfCode(args.getString("path"), args.getString("old_snippet"), args.getString("new_snippet"), args.optString("commit_msg", "Self patch"))
+                                    "read_self_code" -> readSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") })
+                                    "update_self_code" -> updateSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("new_content"), args.optString("commit_msg", "Self update"))
+                                    "patch_self_code" -> patchSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("old_snippet"), args.getString("new_snippet"), args.optString("commit_msg", "Self patch"))
                                     "save_memory" -> saveMemory(args.getString("fact"))
                                     "forget_memory" -> forgetMemory(args.getString("keyword"))
                                     "generate_image" -> {
