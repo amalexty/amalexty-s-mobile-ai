@@ -2276,6 +2276,7 @@ class MainActivity : AppCompatActivity() {
                                             }
                                         }
                                         withContext(Dispatchers.Main) {
+                                            hideThinkingBubble()
                                             buildStatusMeter.setText("🟢 Обновление готово")
                                             buildStatusMeter.setTextColor(0xFF34A853.toInt())
                                             (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
