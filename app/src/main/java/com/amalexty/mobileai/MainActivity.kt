@@ -3388,6 +3388,13 @@ class MainActivity : AppCompatActivity() {
 
         setSendButtonState(true)
         showThinkingBubble("✦ Думаю над ответом...")
+        acquireWakeLock()
+        val keepAliveIntent = Intent(this, AgentKeepAliveService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(keepAliveIntent)
+        } else {
+            startService(keepAliveIntent)
+        }
 
         if (!hasCancelledDraft) {
             draftInitialShas.clear()
