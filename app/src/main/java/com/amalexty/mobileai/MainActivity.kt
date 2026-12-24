@@ -567,9 +567,9 @@ class MainActivity : AppCompatActivity() {
                     layoutParams = LinearLayout.LayoutParams(60, 60).apply { setMargins(8, 0, 0, 0) }
                     isEnabled = i > 0
                     setOnClickListener {
-                        if (i > 0) {
-                            val temp = allTasks.removeAt(i)
-                            allTasks.add(i - 1, temp)
+                        if (i > 0 && allTasks is java.util.ArrayList) {
+                            val temp = (allTasks as java.util.ArrayList).removeAt(i)
+                            (allTasks as java.util.ArrayList).add(i - 1, temp)
                             renderTasksQueue()
                         }
                     }
@@ -587,9 +587,9 @@ class MainActivity : AppCompatActivity() {
                     layoutParams = LinearLayout.LayoutParams(60, 60).apply { setMargins(8, 0, 0, 0) }
                     isEnabled = i < allTasks.size - 1
                     setOnClickListener {
-                        if (i < allTasks.size - 1) {
-                            val temp = allTasks.removeAt(i)
-                            allTasks.add(i + 1, temp)
+                        if (i < allTasks.size - 1 && allTasks is java.util.ArrayList) {
+                            val temp = (allTasks as java.util.ArrayList).removeAt(i)
+                            (allTasks as java.util.ArrayList).add(i + 1, temp)
                             renderTasksQueue()
                         }
                     }
