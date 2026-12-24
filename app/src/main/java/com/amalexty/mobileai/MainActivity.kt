@@ -2092,12 +2092,17 @@ class MainActivity : AppCompatActivity() {
                         while (entry != null) {
                             if (!entry.isDirectory) {
                                 val content = zis.bufferedReader().use { it.readText() }
-                                content.lineSequence().forEach { line ->
+                                val lines = content.lines()
+                                for ((idx, line) in lines.withIndex()) {
                                     if (line.contains("e: file://") || 
-                                        line.contains("cannot be reassigned") || 
                                         line.contains("Unresolved reference") || 
-                                        line.contains("FAILURE:")) {
-                                        errorLines.add(line)
+                                        line.contains("Too many arguments") || 
+                                        line.contains("Type mismatch") || 
+                                        line.contains("Expecting")) {
+                                        val start = (idx - 15).coerceAtLeast(0)
+                                        val end = (idx + 15).coerceAtMost(lines.size - 1)
+                                        val contextSnippet = lines.subList(start, end).joinToString("\n")
+                                        errorLines.add("--- Ошибка в строке ${idx + 1} ---\n$line\nКонтекст кода:\n$contextSnippet")
                                     }
                                 }
                             }
@@ -2105,7 +2110,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     if (errorLines.isNotEmpty()) {
-                        return errorLines.takeLast(10).joinToString("\n")
+                        return errorLines.takeLast(5).joinToString("\n\n")
                     }
                 }
             }
