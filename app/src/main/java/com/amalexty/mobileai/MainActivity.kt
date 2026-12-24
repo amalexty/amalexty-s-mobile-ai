@@ -3159,7 +3159,7 @@ class MainActivity : AppCompatActivity() {
         val f = dir.createFile("image/png", filename) ?: return "Ошибка сохранения файла"
         contentResolver.openOutputStream(f.uri)?.use { it.write(bytes) }
         return "Картинка создана: $filename"
-    }
+    
 
     private fun runFfmpeg(cmd: String, inputFile: String, outputFile: String): String {
             val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
@@ -3467,4 +3467,6 @@ class MainActivity : AppCompatActivity() {
             return "Ошибка deleteRepo: ${e.message}"
         }
     }
+}
+
 }
