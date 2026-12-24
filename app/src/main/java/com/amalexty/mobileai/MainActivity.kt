@@ -1294,15 +1294,138 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(0xFF1B1B1D.toInt())
         }
 
-        val listView = ListView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 450)
+        val recyclerView = androidx.recyclerview.widget.RecyclerView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 550)
+            layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this@MainActivity)
         }
 
-        fun refreshList() {
-            val displayItems = projects.map { if (it == currentProject) "⭐ $it (Текущий)" else "📁 $it" }
-            listView.adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_list_item_1, displayItems)
+        class ProjectAdapter(
+            val list: MutableList<String>,
+            val onSelect: (String) -> Unit,
+            val onDelete: (Int) -> Unit,
+            val onStartDrag: (androidx.recyclerview.widget.RecyclerView.ViewHolder) -> Unit
+        ) : androidx.recyclerview.widget.RecyclerView.Adapter<ProjectAdapter.VH>() {
+
+            inner class VH(val layout: LinearLayout, val tvName: TextView, val handle: TextView, val btnDel: TextView) : androidx.recyclerview.widget.RecyclerView.ViewHolder(layout)
+
+            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+                val row = LinearLayout(parent.context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(24, 18, 24, 18)
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 16f
+                        setColor(0xFF252830.toInt())
+                    }
+                }
+                val handle = TextView(parent.context).apply {
+                    setText("⠿")
+                    textSize = 20f
+                    setTextColor(0xFF8AB4F8.toInt())
+                    setPadding(0, 0, 20, 0)
+                }
+                val tvName = TextView(parent.context).apply {
+                    setTextColor(0xFFFFFFFF.toInt())
+                    textSize = 15f
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                val btnDel = TextView(parent.context).apply {
+                    setText("🗑")
+                    textSize = 18f
+                    setPadding(16, 0, 0, 0)
+                }
+                row.addView(handle)
+                row.addView(tvName)
+                row.addView(btnDel)
+                return VH(row, tvName, handle, btnDel)
+            }
+
+            override fun getItemCount(): Int = list.size
+
+            override fun onBindViewHolder(holder: VH, position: Int) {
+                val proj = list[position]
+                holder.tvName.text = if (proj == currentProject) "⭐ $proj (Текущий)" else "📁 $proj"
+                holder.tvName.setTextColor(if (proj == currentProject) 0xFF81C995.toInt() else 0xFFFFFFFF.toInt())
+                
+                holder.layout.setOnClickListener { onSelect(proj) }
+                holder.btnDel.setOnClickListener { onDelete(holder.adapterPosition) }
+                
+                holder.handle.setOnTouchListener { _, event ->
+                    if (event.action == MotionEvent.ACTION_DOWN) {
+                        onStartDrag(holder)
+                    }
+                    false
+                }
+            }
         }
-        refreshList()
+
+        var adapter: ProjectAdapter? = null
+        val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("📁 Управление проектами (${projects.size})")
+            .setView(box)
+            .setPositiveButton("Закрыть", null)
+            .create()
+
+        adapter = ProjectAdapter(
+            projects,
+            { selected ->
+                if (selected != currentProject) {
+                    switchProject(selected)
+                }
+                dialog.dismiss()
+            },
+            { pos ->
+                if (pos in 0 until projects.size) {
+                    val target = projects[pos]
+                    if (projects.size <= 1) {
+                        Toast.makeText(this, "Нельзя удалить единственный проект", Toast.LENGTH_SHORT).show()
+                    } else {
+                        AlertDialog.Builder(this)
+                            .setTitle("🗑 Удалить проект '$target'?")
+                            .setMessage("История чата и память этого проекта будут удалены.")
+                            .setPositiveButton("Удалить") { _, _ ->
+                                projects.removeAt(pos)
+                                prefs.edit().putString("projects_list", JSONArray(projects).toString()).apply()
+                                if (currentProject == target) {
+                                    switchProject(projects[0])
+                                }
+                                adapter?.notifyItemRemoved(pos)
+                            }
+                            .setNegativeButton("Отмена", null)
+                            .show()
+                    }
+                }
+            },
+            { viewHolder ->
+                touchHelper.startDrag(viewHolder)
+            }
+        )
+
+        recyclerView.adapter = adapter
+
+        val touchHelper = androidx.recyclerview.widget.ItemTouchHelper(object : androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
+            androidx.recyclerview.widget.ItemTouchHelper.UP or androidx.recyclerview.widget.ItemTouchHelper.DOWN, 0
+        ) {
+            override fun onMove(recyclerView: androidx.recyclerview.widget.RecyclerView, viewHolder: androidx.recyclerview.widget.RecyclerView.ViewHolder, target: androidx.recyclerview.widget.RecyclerView.ViewHolder): Boolean {
+                val from = viewHolder.adapterPosition
+                val to = target.adapterPosition
+                if (from in 0 until projects.size && to in 0 until projects.size) {
+                    val item = projects.removeAt(from)
+                    projects.add(to, item)
+                    adapter?.notifyItemMoved(from, to)
+                    prefs.edit().putString("projects_list", JSONArray(projects).toString()).apply()
+                    return true
+                }
+                return false
+            }
+
+            override fun onSwiped(viewHolder: androidx.recyclerview.widget.RecyclerView.ViewHolder, direction: Int) {}
+
+            override fun isLongPressDragEnabled(): Boolean = false
+        })
+        touchHelper.attachToRecyclerView(recyclerView)
 
         val btnNewProject = Button(this).apply {
             setText("➕ Новый проект")
@@ -1316,122 +1439,31 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 setMargins(0, 16, 0, 0)
             }
-        }
-
-        box.addView(listView)
-        box.addView(btnNewProject)
-
-        val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("📁 Управление проектами (${projects.size})")
-            .setView(box)
-            .setPositiveButton("Закрыть", null)
-            .create()
-
-        listView.setOnItemClickListener { _, _, position, _ ->
-            val selected = projects[position]
-            val options = arrayOf(
-                if (selected == currentProject) "✅ Выбран" else "📂 Открыть",
-                "✏️ Переименовать",
-                "⬆️ Передвинуть выше",
-                "⬇️ Передвинуть ниже",
-                "🗑 Удалить"
-            )
-            AlertDialog.Builder(this)
-                .setTitle("Проект: $selected")
-                .setItems(options) { _, which ->
-                    when (which) {
-                        0 -> {
-                            if (selected != currentProject) {
-                                switchProject(selected)
-                            }
-                            dialog.dismiss()
-                        }
-                        1 -> {
-                            val ed = EditText(this).apply {
-                                setText(selected)
-                                setTextColor(0xFFFFFFFF.toInt())
-                            }
-                            AlertDialog.Builder(this)
-                                .setTitle("✏️ Переименовать проект")
-                                .setView(ed)
-                                .setPositiveButton("Сохранить") { _, _ ->
-                                    val newName = ed.text.toString().trim()
-                                    if (newName.isNotEmpty() && !projects.contains(newName)) {
-                                        val oldName = selected
-                                        projects[position] = newName
-                                        prefs.edit().putString("projects_list", JSONArray(projects).toString()).apply()
-                                        if (currentProject == oldName) {
-                                            currentProject = newName
-                                            prefs.edit().putString("current_project", currentProject).apply()
-                                            updateStatus()
-                                        }
-                                        refreshList()
-                                    }
-                                }
-                                .setNegativeButton("Отмена", null)
-                                .show()
-                        }
-                        2 -> {
-                            if (position > 0) {
-                                val item = projects.removeAt(position)
-                                projects.add(position - 1, item)
-                                prefs.edit().putString("projects_list", JSONArray(projects).toString()).apply()
-                                refreshList()
-                            }
-                        }
-                        3 -> {
-                            if (position < projects.size - 1) {
-                                val item = projects.removeAt(position)
-                                projects.add(position + 1, item)
-                                prefs.edit().putString("projects_list", JSONArray(projects).toString()).apply()
-                                refreshList()
-                            }
-                        }
-                        4 -> {
-                            if (projects.size <= 1) {
-                                Toast.makeText(this, "Нельзя удалить единственный проект", Toast.LENGTH_SHORT).show()
-                            } else {
-                                AlertDialog.Builder(this)
-                                    .setTitle("🗑 Удалить проект '$selected'?")
-                                    .setMessage("История чата и память этого проекта будут удалены.")
-                                    .setPositiveButton("Удалить") { _, _ ->
-                                        projects.removeAt(position)
-                                        prefs.edit().putString("projects_list", JSONArray(projects).toString()).apply()
-                                        if (currentProject == selected) {
-                                            switchProject(projects[0])
-                                        }
-                                        refreshList()
-                                    }
-                                    .setNegativeButton("Отмена", null)
-                                    .show()
-                            }
+            setOnClickListener {
+                dialog.dismiss()
+                val edInput = EditText(this@MainActivity).apply {
+                    hint = "Название проекта"
+                    setTextColor(0xFFFFFFFF.toInt())
+                    setHintTextColor(0xFF888888.toInt())
+                }
+                AlertDialog.Builder(this@MainActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("➕ Создать проект")
+                    .setView(edInput)
+                    .setPositiveButton("Создать") { _, _ ->
+                        val name = edInput.text.toString().trim()
+                        if (name.isNotEmpty() && !projects.contains(name)) {
+                            projects.add(name)
+                            prefs.edit().putString("projects_list", JSONArray(projects).toString()).apply()
+                            switchProject(name)
                         }
                     }
-                }
-                .show()
-        }
-
-        btnNewProject.setOnClickListener {
-            dialog.dismiss()
-            val edInput = EditText(this).apply {
-                hint = "Название проекта"
-                setTextColor(0xFFFFFFFF.toInt())
-                setHintTextColor(0xFF888888.toInt())
+                    .setNegativeButton("Отмена", null)
+                    .show()
             }
-            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("➕ Создать проект")
-                .setView(edInput)
-                .setPositiveButton("Создать") { _, _ ->
-                    val name = edInput.text.toString().trim()
-                    if (name.isNotEmpty() && !projects.contains(name)) {
-                        projects.add(name)
-                        prefs.edit().putString("projects_list", JSONArray(projects).toString()).apply()
-                        switchProject(name)
-                    }
-                }
-                .setNegativeButton("Отмена", null)
-                .show()
         }
+
+        box.addView(recyclerView)
+        box.addView(btnNewProject)
 
         dialog.show()
     }
