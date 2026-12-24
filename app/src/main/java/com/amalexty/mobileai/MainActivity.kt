@@ -584,14 +584,14 @@ class MainActivity : AppCompatActivity() {
 
                     val btnMoveUp = Button(this).apply {
                         setText("▲")
-                        textSize = 11f
+                        textSize = 12f
                         setTextColor(0xFF8AB4F8.toInt())
                         background = GradientDrawable().apply {
                             shape = GradientDrawable.RECTANGLE
                             cornerRadius = 10f
-                            setColor(0x338AB4F8.toInt())
+                            setColor(0xFF2C3342.toInt())
                         }
-                        layoutParams = LinearLayout.LayoutParams(60, 60).apply { setMargins(8, 0, 0, 0) }
+                        layoutParams = LinearLayout.LayoutParams(65, 65).apply { setMargins(6, 0, 0, 0) }
                         isEnabled = i > 0
                         setOnClickListener {
                             if (i > 0 && allTasks is java.util.ArrayList) {
@@ -604,14 +604,14 @@ class MainActivity : AppCompatActivity() {
 
                     val btnMoveDown = Button(this).apply {
                         setText("▼")
-                        textSize = 11f
+                        textSize = 12f
                         setTextColor(0xFF8AB4F8.toInt())
                         background = GradientDrawable().apply {
                             shape = GradientDrawable.RECTANGLE
                             cornerRadius = 10f
-                            setColor(0x338AB4F8.toInt())
+                            setColor(0xFF2C3342.toInt())
                         }
-                        layoutParams = LinearLayout.LayoutParams(60, 60).apply { setMargins(8, 0, 0, 0) }
+                        layoutParams = LinearLayout.LayoutParams(65, 65).apply { setMargins(6, 0, 0, 0) }
                         isEnabled = i < allTasks.size - 1
                         setOnClickListener {
                             if (i < allTasks.size - 1 && allTasks is java.util.ArrayList) {
@@ -625,14 +625,14 @@ class MainActivity : AppCompatActivity() {
                     val btnCancelTask = Button(this).apply {
                         val isCancelled = status == "cancelled"
                         setText(if (isCancelled) "✓" else "✕")
-                        textSize = 12f
+                        textSize = 13f
                         setTextColor(if (isCancelled) 0xFF34A853.toInt() else 0xFFFF453A.toInt())
                         background = GradientDrawable().apply {
                             shape = GradientDrawable.RECTANGLE
                             cornerRadius = 10f
-                            setColor(if (isCancelled) 0x3334A853.toInt() else 0x33FF453A.toInt())
+                            setColor(if (isCancelled) 0xFF1E3A2F.toInt() else 0xFF3D2322.toInt())
                         }
-                        layoutParams = LinearLayout.LayoutParams(60, 60).apply { setMargins(8, 0, 0, 0) }
+                        layoutParams = LinearLayout.LayoutParams(65, 65).apply { setMargins(6, 0, 0, 0) }
                         setOnClickListener {
                             rollbackTask(id)
                         }
