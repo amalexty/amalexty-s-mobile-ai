@@ -3174,7 +3174,7 @@ class MainActivity : AppCompatActivity() {
         }
         conn.outputStream.use { it.write(payload.toString().toByteArray()) }
         if (conn.responseCode !in 200..299) {
-            val err = conn.errorStream?.bufferedReader()?.bufferedReader()?.readText() ?: ""
+            val err = conn.errorStream?.bufferedReader()?.readText() ?: ""
             throw Exception("HTTP ${conn.responseCode}: $err")
         }
         val resp = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
@@ -3239,7 +3239,7 @@ class MainActivity : AppCompatActivity() {
             createConn.outputStream.use { it.write(repoBody.toString().toByteArray()) }
             
             if (createConn.responseCode != 201 && createConn.responseCode != 422) {
-                val err = createConn.errorStream?.bufferedReader()?.bufferedReader()?.readText() ?: ""
+                val err = createConn.errorStream?.bufferedReader()?.readText() ?: ""
                 return "Ошибка создания репозитория (HTTP ${createConn.responseCode}): $err"
             }
             
@@ -3280,7 +3280,7 @@ class MainActivity : AppCompatActivity() {
                 putConn.outputStream.use { it.write(putBody.toString().toByteArray()) }
                 
                 if (putConn.responseCode !in 200..299) {
-                    val err = putConn.errorStream?.bufferedReader()?.bufferedReader()?.readText() ?: ""
+                    val err = putConn.errorStream?.bufferedReader()?.readText() ?: ""
                     return "Ошибка загрузки файла $path (HTTP ${putConn.responseCode}): $err"
                 }
                 putConn.inputStream.close()
@@ -3343,7 +3343,7 @@ class MainActivity : AppCompatActivity() {
             putWf.outputStream.use { it.write(wfBody.toString().toByteArray()) }
             
             if (putWf.responseCode !in 200..299) {
-                val err = putWf.errorStream?.bufferedReader()?.bufferedReader()?.readText() ?: ""
+                val err = putWf.errorStream?.bufferedReader()?.readText() ?: ""
                 return "Ошибка загрузки workflow (HTTP ${putWf.responseCode}): $err"
             }
             putWf.inputStream.close()
