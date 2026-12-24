@@ -1131,10 +1131,61 @@ class MainActivity : AppCompatActivity() {
                 val err = putConn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
                 return "Ошибка обновления файла репозитория (HTTP ${putConn.responseCode}): $err"
             }
-            return "Файл $filePath в репозитории $targetRepo успешно обновлен."
+            
+            // Триггер сборки workflow
+            triggerRepoBuild(targetRepo)
+
+            return "Файл $filePath в репозитории $targetRepo успешно обновлен и запущена сборка."
         } catch (e: Exception) {
             return "Ошибка updateRepoFile: ${e.message}"
         }
+    }
+
+    private fun triggerRepoBuild(targetRepo: String): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val h = "api.github" + ".com"
+        try {
+            val dispatchUrl = URL("https://$h/repos/$targetRepo/actions/workflows/build.yml/dispatches")
+            val conn = (dispatchUrl.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("Content-Type", "application/json")
+                doOutput = true
+            }
+            val payload = JSONObject().put("ref", "main")
+            conn.outputStream.use { it.write(payload.toString().toByteArray()) }
+            if (conn.responseCode in 200..299) {
+                return "Сборка workflow успешно запущена."
+            } else {
+                // Если build.yml не найден, пробуем получить список воркфлоу
+                val wfListUrl = URL("https://$h/repos/$targetRepo/actions/workflows")
+                val wfConn = (wfListUrl.openConnection() as HttpURLConnection).apply {
+                    setRequestProperty("Authorization", "Bearer $ghToken")
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                }
+                if (wfConn.responseCode in 200..299) {
+                    val wfJson = JSONObject(wfConn.inputStream.bufferedReader().use { it.readText() })
+                    val workflows = wfJson.getJSONArray("workflows")
+                    if (workflows.length() > 0) {
+                        val wfId = workflows.getJSONObject(0).getLong("id")
+                        val disp2 = URL("https://$h/repos/$targetRepo/actions/workflows/$wfId/dispatches")
+                        val conn2 = (disp2.openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            setRequestProperty("Authorization", "Bearer $ghToken")
+                            setRequestProperty("Accept", "application/vnd.github+json")
+                            setRequestProperty("Content-Type", "application/json")
+                            doOutput = true
+                        }
+                        conn2.outputStream.use { it.write(payload.toString().toByteArray()) }
+                        if (conn2.responseCode in 200..299) return "Workflow #$wfId успешно запущен."
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            return "Ошибка триггера сборки: ${e.message}"
+        }
+        return "Не удалось запустить workflow автоматически."
     }
 
     private fun compressHistoryIfNeeded() {
