@@ -459,8 +459,8 @@ class MainActivity : AppCompatActivity() {
         runOnUiThread {
             if (!::tasksContainer.isInitialized) return@runOnUiThread
             tasksContainer.removeAllViews()
-            for (i in 0 until allTasks.length()) {
-                val t = allTasks.optJSONObject(i) ?: continue
+            for (i in 0 until allTasks.size) {
+                val t = allTasks.getOrNull(i) ?: continue
                 val id = t.optLong("id")
                 val prompt = t.optString("prompt")
                 val status = t.optString("status")
@@ -512,10 +512,10 @@ class MainActivity : AppCompatActivity() {
         // Откатываем созданные файлы или git срез для конкретной задачи
         Toast.makeText(this, "Откат задачи #$taskId...", Toast.LENGTH_SHORT).show()
         // Удаляем из списка
-        for (i in 0 until allTasks.length()) {
-            val t = allTasks.optJSONObject(i)
+        for (i in 0 until allTasks.size) {
+            val t = allTasks.getOrNull(i)
             if (t != null && t.optLong("id") == taskId) {
-                allTasks.remove(i)
+                allTasks.removeAt(i)
                 break
             }
         }
