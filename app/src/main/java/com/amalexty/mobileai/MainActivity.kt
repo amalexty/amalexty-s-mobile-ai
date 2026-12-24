@@ -2155,7 +2155,7 @@ class MainActivity : AppCompatActivity() {
 
                         withContext(Dispatchers.Main) {
                             val percent = (attempts * 100 / 25).coerceAtMost(98)
-                            buildStatusMeter.setText("🟡 Сборка ($percent%): $commitMsg")
+                            buildStatusMeter.setText("🟡 Сборка ($percent%)")
                         }
 
                         if (status == "completed") {
