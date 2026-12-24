@@ -3417,6 +3417,13 @@ class MainActivity : AppCompatActivity() {
                 })
             } finally {
                 hideThinkingBubble()
+                runOnUiThread {
+                    if (liveStatusContainer != null) {
+                        messagesContainer.removeView(liveStatusContainer)
+                        liveStatusContainer = null
+                    }
+                    liveStatusText = null
+                }
                 setSendButtonState(false)
             }
         }
