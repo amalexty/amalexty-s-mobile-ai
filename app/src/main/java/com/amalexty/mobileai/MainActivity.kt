@@ -2441,7 +2441,7 @@ class MainActivity : AppCompatActivity() {
         contentResolver.openOutputStream(f.uri)?.use { it.write(content.toByteArray()) }
         try {
             val cacheFile = File(cacheDir, name)
-            if (cacheFile.exists()) sessionCreatedFiles.add(cacheFile)
+            if (cacheFile.exists()) draftCreatedFiles.add(cacheFile)
             val docFile = DocumentFile.fromSingleUri(this, f.uri)
             if (docFile != null) {
                 // Добавляем в общий список для отката
