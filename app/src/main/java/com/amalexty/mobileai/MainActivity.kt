@@ -2005,11 +2005,14 @@ class MainActivity : AppCompatActivity() {
     private fun setSendButtonState(isRunning: Boolean) {
         val bg = btnSend.background as? GradientDrawable
         if (isRunning) {
-            btnSend.setText("⏹")
-            bg?.setColor(0xFFFF453A.toInt())
+            btnSend.setText("➤")
+            bg?.setColor(0xFF0A84FF.toInt())
+            if (::btnStopAll.isInitialized) btnStopAll.visibility = View.VISIBLE
         } else {
-            btnSend.setText("▶")
-            bg?.setColor(0xFF3A3A3C.toInt())
+            btnSend.setText("➤")
+            bg?.setColor(0xFF0A84FF.toInt())
+            if (::btnStopAll.isInitialized) btnStopAll.visibility = View.GONE
+            hideThinkingBubble()
         }
     }
 
