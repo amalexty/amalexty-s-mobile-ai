@@ -1131,11 +1131,15 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(0xFF1B1B1D.toInt())
         }
 
-        val displayItems = projects.map { if (it == currentProject) "⭐ $it (Текущий)" else "📁 $it" }
         val listView = ListView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 450)
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_list_item_1, displayItems)
         }
+
+        fun refreshList() {
+            val displayItems = projects.map { if (it == currentProject) "⭐ $it (Текущий)" else "📁 $it" }
+            listView.adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_list_item_1, displayItems)
+        }
+        refreshList()
 
         val btnNewProject = Button(this).apply {
             setText("➕ Новый проект")
@@ -1155,17 +1159,93 @@ class MainActivity : AppCompatActivity() {
         box.addView(btnNewProject)
 
         val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("📁 Проекты (${projects.size})")
+            .setTitle("📁 Управление проектами (${projects.size})")
             .setView(box)
             .setPositiveButton("Закрыть", null)
             .create()
 
         listView.setOnItemClickListener { _, _, position, _ ->
             val selected = projects[position]
-            if (selected != currentProject) {
-                switchProject(selected)
-            }
-            dialog.dismiss()
+            val options = arrayOf(
+                if (selected == currentProject) "✅ Выбран" else "📂 Открыть",
+                "✏️ Переименовать",
+                "⬆️ Передвинуть выше",
+                "⬇️ Передвинуть ниже",
+                "🗑 Удалить"
+            )
+            AlertDialog.Builder(this)
+                .setTitle("Проект: $selected")
+                .setItems(options) { _, which ->
+                    when (which) {
+                        0 -> {
+                            if (selected != currentProject) {
+                                switchProject(selected)
+                            }
+                            dialog.dismiss()
+                        }
+                        1 -> {
+                            val ed = EditText(this).apply {
+                                setText(selected)
+                                setTextColor(0xFFFFFFFF.toInt())
+                            }
+                            AlertDialog.Builder(this)
+                                .setTitle("✏️ Переименовать проект")
+                                .setView(ed)
+                                .setPositiveButton("Сохранить") { _, _ ->
+                                    val newName = ed.text.toString().trim()
+                                    if (newName.isNotEmpty() && !projects.contains(newName)) {
+                                        val oldName = selected
+                                        projects[position] = newName
+                                        prefs.edit().putString("projects_list", JSONArray(projects).toString()).apply()
+                                        if (currentProject == oldName) {
+                                            currentProject = newName
+                                            prefs.edit().putString("current_project", currentProject).apply()
+                                            updateStatus()
+                                        }
+                                        refreshList()
+                                    }
+                                }
+                                .setNegativeButton("Отмена", null)
+                                .show()
+                        }
+                        2 -> {
+                            if (position > 0) {
+                                val item = projects.removeAt(position)
+                                projects.add(position - 1, item)
+                                prefs.edit().putString("projects_list", JSONArray(projects).toString()).apply()
+                                refreshList()
+                            }
+                        }
+                        3 -> {
+                            if (position < projects.size - 1) {
+                                val item = projects.removeAt(position)
+                                projects.add(position + 1, item)
+                                prefs.edit().putString("projects_list", JSONArray(projects).toString()).apply()
+                                refreshList()
+                            }
+                        }
+                        4 -> {
+                            if (projects.size <= 1) {
+                                Toast.makeText(this, "Нельзя удалить единственный проект", Toast.LENGTH_SHORT).show()
+                            } else {
+                                AlertDialog.Builder(this)
+                                    .setTitle("🗑 Удалить проект '$selected'?")
+                                    .setMessage("История чата и память этого проекта будут удалены.")
+                                    .setPositiveButton("Удалить") { _, _ ->
+                                        projects.removeAt(position)
+                                        prefs.edit().putString("projects_list", JSONArray(projects).toString()).apply()
+                                        if (currentProject == selected) {
+                                            switchProject(projects[0])
+                                        }
+                                        refreshList()
+                                    }
+                                    .setNegativeButton("Отмена", null)
+                                    .show()
+                            }
+                        }
+                    }
+                }
+                .show()
         }
 
         btnNewProject.setOnClickListener {
