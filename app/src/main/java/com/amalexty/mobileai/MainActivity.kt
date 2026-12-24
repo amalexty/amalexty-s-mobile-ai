@@ -2013,7 +2013,8 @@ class MainActivity : AppCompatActivity() {
                                     buildStatusMeter.setText("🔴 Авторемонт попытка $sameErrorAttempts/3")
                                     buildStatusMeter.setTextColor(0xFFFF453A.toInt())
                                     (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FF453A.toInt())
-                                    appendMessage("Система", "[Авторемонт: ошибка компиляции, попытка $sameErrorAttempts/3]\n$errLog", false, null, null)
+                                    statusLabel.setText("📁 $currentProject | 🔴 Авторемонт попытка $sameErrorAttempts/3")
+                                    updateThinkingBubble("🔄 Авторемонт попытка $sameErrorAttempts/3: $errLog")
                                 }
 
                                 try {
