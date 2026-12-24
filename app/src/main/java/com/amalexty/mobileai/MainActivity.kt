@@ -912,14 +912,30 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        val bottomBar = LinearLayout(this).apply { 
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(16, 12, 16, 24)
+            setBackgroundColor(0xFF1F2024.toInt())
+            gravity = Gravity.CENTER_VERTICAL 
+        }
+
         bottomBar.addView(btnAttach)
         bottomBar.addView(inputEdit)
         bottomBar.addView(btnSend)
+        bottomBar.addView(btnStopAll)
+
+        taskListContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(16, 8, 16, 8)
+            setBackgroundColor(0xFF141416.toInt())
+            visibility = View.GONE
+        }
 
         root.addView(topBar)
         root.addView(scrollWrapper)
         root.addView(webView)
         root.addView(attachmentLabel)
+        root.addView(taskListContainer)
         root.addView(bottomBar)
         setContentView(root)
 
