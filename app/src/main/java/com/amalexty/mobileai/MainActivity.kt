@@ -2907,19 +2907,19 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val mode = prefs.getString("model_routing_mode", "auto") ?: "auto"
         if (mode == "single") {
-            return prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
+            return prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
         }
         if (mode == "manual") {
             return when {
-                roleName.contains("Архитектор") || roleName.contains("Тимлид") -> prefs.getString("role_model_lead", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
-                roleName.contains("Кодер") -> prefs.getString("role_model_coder", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
+                roleName.contains("Архитектор") || roleName.contains("Тимлид") -> prefs.getString("role_model_lead", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+                roleName.contains("Кодер") -> prefs.getString("role_model_coder", "gemini-3.8-flash") ?: "gemini-3.8-flash"
                 else -> prefs.getString("role_model_qa", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
             }
         }
         // Автовыбор (Умный роутинг)
         return when {
-            roleName.contains("Архитектор") || roleName.contains("Тимлид") -> "gemini-3.5-flash-lite"
-            roleName.contains("Кодер") -> "gemini-3.5-flash-lite"
+            roleName.contains("Архитектор") || roleName.contains("Тимлид") -> "gemini-3.8-flash"
+            roleName.contains("Кодер") -> "gemini-3.8-flash"
             else -> "gemini-3.5-flash-lite"
         }
     }
