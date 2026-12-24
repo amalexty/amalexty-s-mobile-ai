@@ -2686,8 +2686,8 @@ class MainActivity : AppCompatActivity() {
                     val st = run.optString("status", "")
                     val conc = run.optString("conclusion", "")
                     if (st == "queued" || st == "in_progress" || conc == "failure") {
-                        isBuildInProgressOrBroken = true
-                        while (true) {
+                        isBuildInProgressOrBroken = false
+                        for (_waitAttempt in 1..2) {
                             Thread.sleep(5000)
                             val checkConn = (URL("https://$h/repos/$repo/actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
                                 setRequestProperty("Authorization", "Bearer $ghToken")
@@ -2710,7 +2710,7 @@ class MainActivity : AppCompatActivity() {
             }
         } catch (_: Exception) {}
 
-        isBuildInProgressOrBroken = true
+        isBuildInProgressOrBroken = false
 
         val apiUrl = ghApi("contents/$path")
         val getConn = (apiUrl.openConnection() as HttpURLConnection).apply {
