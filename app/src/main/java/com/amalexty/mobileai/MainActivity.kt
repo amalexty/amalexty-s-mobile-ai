@@ -976,8 +976,32 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener {
                 currentJob?.cancel()
                 currentJob = null
+                
+                // Сброс автовосстановления в SharedPreferences
+                getSharedPreferences("prefs", MODE_PRIVATE).edit()
+                    .remove("pending_user_prompt")
+                    .putInt("pending_retry_count", 0)
+                    .apply()
+                
+                // Возвращаем заголовок шапки к обычному имени проекта
+                updateStatus()
+                
+                hideThinkingBubble()
                 cleanupHistoryOnError()
-                appendMessage("Система", "[Все задачи остановлены]", false, null, null)
+                
+                // Защита от дублирования сообщений [Все задачи остановлены]
+                val lastMsg = if (messagesContainer.childCount > 0) {
+                    (messagesContainer.getChildAt(messagesContainer.childCount - 1) as? LinearLayout)?.let { wrapper ->
+                        (wrapper.getChildAt(0) as? LinearLayout)?.let { bubble ->
+                            (bubble.getChildAt(0) as? TextView)?.text?.toString() ?: ""
+                        }
+                    }
+                } else ""
+                
+                if (lastMsg != "[Все задачи остановлены]") {
+                    appendMessage("Система", "[Все задачи остановлены]", false, null, null)
+                }
+                
                 setSendButtonState(false)
             }
         }
