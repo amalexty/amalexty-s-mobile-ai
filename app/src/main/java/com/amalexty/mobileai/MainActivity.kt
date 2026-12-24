@@ -3439,7 +3439,7 @@ class MainActivity : AppCompatActivity() {
                                             }
                                         } catch (_: Exception) {}
                                     } else {
-                                        runOnUiThread {
+                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
                                             buildStatusMeter.setText("❌ Ошибка сборки $repoName")
                                             buildStatusMeter.setTextColor(0xFFFF453A.toInt())
                                         }
@@ -3458,7 +3458,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun getUserLogin(ghToken: String): String {
+    fun getUserLogin(ghToken: String): String {
         try {
             val h = "api.github" + ".com"
             val conn = (URL("https://$h/user").openConnection() as HttpURLConnection).apply {
