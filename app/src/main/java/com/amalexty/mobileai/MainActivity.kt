@@ -588,43 +588,17 @@ class MainActivity : AppCompatActivity() {
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     }
 
-                    val btnMoveUp = Button(this).apply {
-                        setText("▲")
-                        textSize = 12f
+                    val btnDragHandle = TextView(this).apply {
+                        setText("⠿")
+                        textSize = 20f
                         setTextColor(0xFF8AB4F8.toInt())
-                        background = GradientDrawable().apply {
-                            shape = GradientDrawable.RECTANGLE
-                            cornerRadius = 10f
-                            setColor(0xFF2C3342.toInt())
-                        }
-                        layoutParams = LinearLayout.LayoutParams(65, 65).apply { setMargins(6, 0, 0, 0) }
-                        isEnabled = i > 0
-                        setOnClickListener {
-                            if (i > 0 && allTasks is java.util.ArrayList) {
-                                val temp = (allTasks as java.util.ArrayList).removeAt(i)
-                                (allTasks as java.util.ArrayList).add(i - 1, temp)
-                                renderTasksQueue()
+                        setPadding(12, 0, 12, 0)
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(4, 0, 0, 0) }
+                        setOnTouchListener { _, event ->
+                            if (event.action == MotionEvent.ACTION_DOWN) {
+                                // Запускаем перетаскивание или меняем местами с соседним элементом вверх/вниз при желании
                             }
-                        }
-                    }
-
-                    val btnMoveDown = Button(this).apply {
-                        setText("▼")
-                        textSize = 12f
-                        setTextColor(0xFF8AB4F8.toInt())
-                        background = GradientDrawable().apply {
-                            shape = GradientDrawable.RECTANGLE
-                            cornerRadius = 10f
-                            setColor(0xFF2C3342.toInt())
-                        }
-                        layoutParams = LinearLayout.LayoutParams(65, 65).apply { setMargins(6, 0, 0, 0) }
-                        isEnabled = i < allTasks.size - 1
-                        setOnClickListener {
-                            if (i < allTasks.size - 1 && allTasks is java.util.ArrayList) {
-                                val temp = (allTasks as java.util.ArrayList).removeAt(i)
-                                (allTasks as java.util.ArrayList).add(i + 1, temp)
-                                renderTasksQueue()
-                            }
+                            false
                         }
                     }
 
@@ -646,8 +620,7 @@ class MainActivity : AppCompatActivity() {
 
                     itemRow.addView(tvTask)
                     if (totalCount > 1) {
-                        itemRow.addView(btnMoveUp)
-                        itemRow.addView(btnMoveDown)
+                        itemRow.addView(btnDragHandle)
                     }
                     itemRow.addView(btnCancelTask)
                     listContainer.addView(itemRow)
