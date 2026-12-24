@@ -409,10 +409,55 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 24, 24, 24)
         }
-        scrollView = ScrollView(this).apply {
+        val scrollWrapper = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        scrollView = ScrollView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
             setBackgroundColor(0xFF0E0E10.toInt())
             addView(messagesContainer)
+        }
+
+        val scrollToBottomBtn = Button(this).apply {
+            setText("⌄")
+            textSize = 20f
+            setTextColor(0xFFFFFFFF.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 30f
+                setColor(0xFF242936.toInt())
+                setStroke(2, 0xFF383F52.toInt())
+            }
+            layoutParams = FrameLayout.LayoutParams(126, 126).apply {
+                gravity = Gravity.BOTTOM or Gravity.END
+                setMargins(0, 0, 24, 24)
+            }
+            visibility = View.GONE
+            alpha = 0f
+            setOnClickListener {
+                scrollView.smoothScrollTo(0, messagesContainer.bottom)
+            }
+        }
+
+        scrollWrapper.addView(scrollView)
+        scrollWrapper.addView(scrollToBottomBtn)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            scrollView.setOnScrollChangeListener { _, _, _, _, _ ->
+                val diff = messagesContainer.bottom - (scrollView.height + scrollView.scrollY)
+                if (diff > 150) {
+                    if (scrollToBottomBtn.visibility != View.VISIBLE) {
+                        scrollToBottomBtn.visibility = View.VISIBLE
+                        scrollToBottomBtn.animate().alpha(1f).setDuration(180).start()
+                    }
+                } else {
+                    if (scrollToBottomBtn.visibility == View.VISIBLE) {
+                        scrollToBottomBtn.animate().alpha(0f).setDuration(180).withEndAction {
+                            scrollToBottomBtn.visibility = View.GONE
+                        }.start()
+                    }
+                }
+            }
         }
 
         webView = WebView(this).apply {
