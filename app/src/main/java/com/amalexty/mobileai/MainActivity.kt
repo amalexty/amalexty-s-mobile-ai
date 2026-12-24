@@ -838,6 +838,8 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 setMargins(0, 4, 0, 0)
             }
+            isClickable = false
+            isFocusable = false
         }
 
         titleContainer.addView(titleLabel)
