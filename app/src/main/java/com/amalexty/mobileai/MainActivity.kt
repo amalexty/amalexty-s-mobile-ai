@@ -2700,7 +2700,7 @@ class MainActivity : AppCompatActivity() {
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val currentModel = customModel ?: prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
-        val fallbackModels = listOf(currentModel, "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite").distinct()
+        val fallbackModels = listOf(currentModel, "gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite").distinct()
 
         var lastErr: Exception? = null
         for (model in fallbackModels) {
