@@ -410,6 +410,7 @@ class MainActivity : AppCompatActivity() {
             val f = File(it)
             if (f.exists()) lastDownloadedApk = f
         }
+        smartCleanCache(false)
 
         currentProject = prefs.getString("current_project", "Основной") ?: "Основной"
         val savedHistoryStr = prefs.getString("chat_history_$currentProject", null) 
