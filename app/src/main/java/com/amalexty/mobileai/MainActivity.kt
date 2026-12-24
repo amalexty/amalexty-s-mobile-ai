@@ -66,14 +66,210 @@ class MainActivity : AppCompatActivity() {
     private var liveStatusContainer: LinearLayout? = null
     private var liveStatusText: TextView? = null
 
+    private fun smartCleanCache(manual: Boolean = false) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                val files = cacheDir.listFiles() ?: return@launch
+                val currentVerCode = packageManager.getPackageInfo(packageName, 0).let {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) it.longVersionCode else it.versionCode.toLong()
+                }
+                var cleanedCount = 0
+                var freedBytes = 0L
+
+                for (f in files) {
+                    val name = f.name
+                    // Строго защищаем rollback_backup.apk
+                    if (name.equals("rollback_backup.apk", ignoreCase = true)) continue
+
+                    var shouldDelete = false
+                    if (name.endsWith(".apk", ignoreCase = true)) {
+                        // Проверяем версию или мусорные апк
+                        try {
+                            val pkgInfo = packageManager.getPackageArchiveInfo(f.absolutePath, 0)
+                            if (pkgInfo != null) {
+                                val verCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode else pkgInfo.versionCode.toLong()
+                                if (verCode <= currentVerCode) shouldDelete = true
+                            } else {
+                                shouldDelete = true // поврежденный APK
+                            }
+                        } catch (_: Exception) {
+                            shouldDelete = true
+                        }
+                    } else if (name.endsWith(".zip", ignoreCase = true) || f.lastModified() < System.currentTimeMillis() - 24 * 3600 * 1000L) {
+                        shouldDelete = true
+                    }
+
+                    if (shouldDelete) {
+                        freedBytes += f.length()
+                        if (f.delete()) cleanedCount++
+                    }
+                }
+
+                if (manual) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(this@MainActivity, "🧹 Очищено файлов: $cleanedCount (освобождено ${freedBytes / 1024} КБ). Резервная копия сохранена.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun rollbackLastUpdate() {
+        val backupFile = File(cacheDir, "rollback_backup.apk")
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(36, 24, 36, 24)
+            setBackgroundColor(0xFF1B1B1D.toInt())
+        }
+
+        val tvInfo = TextView(this).apply {
+            setTextColor(0xFFE3E3E8.toInt())
+            textSize = 14f
+            setText(
+                "Выберите способ отката к предыдущей стабильной версии:\n\n" +
+                (if (backupFile.exists()) "📦 Резервный APK найден (${String.format("%.1f", backupFile.length() / (1024.0 * 1024.0))} МБ)." else "⚠️ Резервный APK (rollback_backup.apk) не найден в кэше.")
+            )
+        }
+
+        val btnApkRollback = Button(this).apply {
+            setText("📦 Установить резервный APK")
+            setTextColor(0xFFFFFFFF.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 16f
+                setColor(0xFF0A84FF.toInt())
+            }
+            setPadding(24, 12, 24, 12)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, 16, 0, 0)
+            }
+            isEnabled = backupFile.exists()
+        }
+
+        val btnGitRollback = Button(this).apply {
+            setText("🔄 Откатить код на GitHub и пересобрать")
+            setTextColor(0xFFFFFFFF.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 16f
+                setColor(0xFF2C2C2E.toInt())
+            }
+            setPadding(24, 12, 24, 12)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, 10, 0, 0)
+            }
+        }
+
+        box.addView(tvInfo)
+        box.addView(btnApkRollback)
+        box.addView(btnGitRollback)
+
+        val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("⏪ Откатить обновление")
+            .setView(box)
+            .setPositiveButton("Закрыть", null)
+            .create()
+
+        btnApkRollback.setOnClickListener {
+            dialog.dismiss()
+            if (backupFile.exists()) {
+                val uri = FileProvider.getUriForFile(this, "$packageName.provider", backupFile)
+                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(installIntent)
+            } else {
+                Toast.makeText(this, "Резервный APK не найден", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        btnGitRollback.setOnClickListener {
+            dialog.dismiss()
+            performGitRollbackAndRebuild()
+        }
+
+        dialog.show()
+    }
+
+    private fun performGitRollbackAndRebuild() {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return
+        if (ghToken.isEmpty()) { showKeysDialog(); return }
+        val h = "api.github" + ".com"
+
+        showThinkingBubble("🔄 Выполняю откат коммита на GitHub...")
+        scope.launch(Dispatchers.IO) {
+            try {
+                // 1. Получаем последние 2 коммита
+                val commitsUrl = URL("https://$h/repos/$repo/commits?per_page=2")
+                val conn = (commitsUrl.openConnection() as HttpURLConnection).apply {
+                    setRequestProperty("Authorization", "Bearer $ghToken")
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                }
+                if (conn.responseCode !in 200..299) throw Exception("Не удалось получить коммиты (HTTP ${conn.responseCode})")
+                val commitsArr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
+                if (commitsArr.length() < 2) throw Exception("Недостаточно коммитов для отката")
+
+                val prevCommit = commitsArr.getJSONObject(1)
+                val prevCommitSha = prevCommit.getString("sha")
+                val commitObj = prevCommit.getJSONObject("commit")
+                val prevTreeSha = commitObj.getJSONObject("tree").getString("sha")
+                val prevMsg = commitObj.getString("message")
+
+                // 2. Создаем новый коммит поверх main с деревом предпоследнего коммита
+                val createCommitUrl = URL("https://$h/repos/$repo/git/commits")
+                val cConn = (createCommitUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("Authorization", "Bearer $ghToken")
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("Content-Type", "application/json")
+                    doOutput = true
+                }
+                val body = JSONObject()
+                    .put("message", "Rollback to: $prevMsg")
+                    .put("tree", prevTreeSha)
+                    .put("parents", JSONArray().put(commitsArr.getJSONObject(0).getString("sha")))
+                cConn.outputStream.use { it.write(body.toString().toByteArray()) }
+                if (cConn.responseCode !in 200..299) throw Exception("Ошибка создания коммита отката (HTTP ${cConn.responseCode})")
+                val newCommitJson = JSONObject(cConn.inputStream.bufferedReader().use { it.readText() })
+                val newCommitSha = newCommitJson.getString("sha")
+
+                // 3. Обновляем ветку main
+                val refUrl = URL("https://$h/repos/$repo/git/refs/heads/main")
+                val rConn = (refUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "PATCH"
+                    setRequestProperty("Authorization", "Bearer $ghToken")
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("Content-Type", "application/json")
+                    doOutput = true
+                }
+                val refBody = JSONObject().put("sha", newCommitSha).put("force", true)
+                rConn.outputStream.use { it.write(refBody.toString().toByteArray()) }
+                if (rConn.responseCode !in 200..299) throw Exception("Ошибка обновления ветки main (HTTP ${rConn.responseCode})")
+
+                // 4. Запускаем сборку
+                triggerRepoBuild(repo)
+
+                withContext(Dispatchers.Main) {
+                    hideThinkingBubble()
+                    appendMessage("Система", "🔄 Код успешно откачен к коммиту: $prevMsg. Сборка запущена.", false, null, null)
+                }
+                watchBuildAndInstall()
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    hideThinkingBubble()
+                    appendMessage("Система", "Ошибка отката кода: ${e.message}", false, null, null)
+                }
+            }
+        }
+    }
+
     private fun showThinkingBubble(initialStatus: String) {
         runOnUiThread {
             if (liveStatusContainer != null && liveStatusText != null) {
                 liveStatusText?.setText(initialStatus)
                 return@runOnUiThread
             }
-            thinkingStartTime = System.currentTimeMillis()
-            thinkingSeconds = 0
             val wrapper = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -105,45 +301,20 @@ class MainActivity : AppCompatActivity() {
                 textSize = 17f
                 setPadding(0, 0, 14, 0)
             }
-            thinkingAnimator = android.animation.ObjectAnimator.ofFloat(spark, "alpha", 0.35f, 1.0f).apply {
-                duration = 700
-                repeatMode = android.animation.ValueAnimator.REVERSE
-                repeatCount = android.animation.ValueAnimator.INFINITE
-                start()
-            }
 
-            thinkingStatusText = TextView(this).apply {
+            liveStatusText = TextView(this).apply {
                 setText(initialStatus)
                 setTextColor(0xFFE3E3E8.toInt())
                 textSize = 14.5f
             }
 
-            thinkingTimerText = TextView(this).apply {
-                setText(" (0 сек)")
-                setTextColor(0xFF9AA0A6.toInt())
-                textSize = 13.5f
-            }
-
             row.addView(spark)
-            row.addView(thinkingStatusText)
-            row.addView(thinkingTimerText)
+            row.addView(liveStatusText)
             bubble.addView(row)
             wrapper.addView(bubble)
             messagesContainer.addView(wrapper)
             liveStatusContainer = wrapper
-            thinkingBubbleView = wrapper
-            liveStatusView = thinkingStatusText
             scrollView.post { scrollView.smoothScrollTo(0, messagesContainer.bottom) }
-
-            thinkingTimerJob?.cancel()
-            thinkingTimerJob = scope.launch(Dispatchers.Main) {
-                while (true) {
-                    delay(500)
-                    val elapsedSec = ((System.currentTimeMillis() - thinkingStartTime) / 1000).toInt()
-                    thinkingSeconds = elapsedSec
-                    thinkingTimerText?.setText(" ($elapsedSec сек)")
-                }
-            }
         }
     }
 
@@ -155,21 +326,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun hideThinkingBubble() {
         runOnUiThread {
-            thinkingAnimator?.cancel()
-            thinkingAnimator = null
-            thinkingTimerJob?.cancel()
-            thinkingTimerJob = null
             if (liveStatusContainer != null) {
                 messagesContainer.removeView(liveStatusContainer)
                 liveStatusContainer = null
             }
-            if (thinkingBubbleView != null) {
-                messagesContainer.removeView(thinkingBubbleView)
-                thinkingBubbleView = null
-            }
-            thinkingStatusText = null
-            thinkingTimerText = null
-            liveStatusView = null
+            liveStatusText = null
             buildStatusMeter.setText("🟢 Статус: Готов к работе")
             buildStatusMeter.setTextColor(0xFF34A853.toInt())
             (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
