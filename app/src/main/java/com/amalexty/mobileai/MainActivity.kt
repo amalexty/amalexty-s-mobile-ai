@@ -3301,19 +3301,18 @@ class MainActivity : AppCompatActivity() {
                 val content = filesObj.getString(path)
                 
                 val fileUrl = URL("https://$h/repos/$owner/$repoName/contents/$path")
-                var sha = ""
+                var sha: String? = null
                 
-                val getConn = (fileUrl.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    setRequestProperty("Authorization", "Bearer $ghToken")
-                    setRequestProperty("Accept", "application/vnd.github+json")
-                }
-                if (getConn.responseCode == 200) {
-                    try {
-                        val getResp = JSONObject(getConn.inputStream.bufferedReader().use { it.readText() })
-                        sha = getResp.optString("sha", "")
-                    } catch (_: Exception) {}
-                }
+                try {
+                    val getConn = (fileUrl.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        setRequestProperty("Authorization", "Bearer $ghToken")
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                    }
+                    if (getConn.responseCode == 200) {
+                        sha = JSONObject(getConn.inputStream.bufferedReader().use { it.readText() }).optString("sha", null)
+                    }
+                } catch (_: Exception) {}
 
                 val putConn = (fileUrl.openConnection() as HttpURLConnection).apply {
                     requestMethod = "PUT"
@@ -3325,7 +3324,7 @@ class MainActivity : AppCompatActivity() {
                 val putBody = JSONObject()
                     .put("message", "Add or update $path")
                     .put("content", Base64.encodeToString(content.toByteArray(), Base64.NO_WRAP))
-                if (sha.isNotEmpty()) {
+                if (sha != null) {
                     putBody.put("sha", sha)
                 }
                 putConn.outputStream.use { it.write(putBody.toString().toByteArray()) }
@@ -3366,17 +3365,17 @@ class MainActivity : AppCompatActivity() {
 
             val wfPath = ".github/workflows/build.yml"
             val wfUrl = URL("https://$h/repos/$owner/$repoName/contents/$wfPath")
-            var wfSha = ""
-            val getWfConn = (wfUrl.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                setRequestProperty("Authorization", "Bearer $ghToken")
-                setRequestProperty("Accept", "application/vnd.github+json")
-            }
-            if (getWfConn.responseCode == 200) {
-                try {
-                    wfSha = JSONObject(getWfConn.inputStream.bufferedReader().use { it.readText() }).optString("sha", "")
-                } catch (_: Exception) {}
-            }
+            var wfSha: String? = null
+            try {
+                val getWfConn = (wfUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    setRequestProperty("Authorization", "Bearer $ghToken")
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                }
+                if (getWfConn.responseCode == 200) {
+                    wfSha = JSONObject(getWfConn.inputStream.bufferedReader().use { it.readText() }).optString("sha", null)
+                }
+            } catch (_: Exception) {}
 
             val putWf = (wfUrl.openConnection() as HttpURLConnection).apply {
                 requestMethod = "PUT"
@@ -3388,7 +3387,7 @@ class MainActivity : AppCompatActivity() {
             val wfBody = JSONObject()
                 .put("message", "Add workflow")
                 .put("content", Base64.encodeToString(workflowYml.toByteArray(), Base64.NO_WRAP))
-            if (wfSha.isNotEmpty()) {
+            if (wfSha != null) {
                 wfBody.put("sha", wfSha)
             }
             putWf.outputStream.use { it.write(wfBody.toString().toByteArray()) }
