@@ -581,13 +581,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun rollbackTask(taskId: Long) {
-        // Откатываем созданные файлы или git срез для конкретной задачи
-        Toast.makeText(this, "Откат задачи #$taskId...", Toast.LENGTH_SHORT).show()
-        // Удаляем из списка
         for (i in 0 until allTasks.size) {
             val t = allTasks.getOrNull(i)
             if (t != null && t.optLong("id") == taskId) {
-                allTasks.removeAt(i)
+                val currentStatus = t.optString("status")
+                if (currentStatus == "cancelled") {
+                    t.put("status", "pending")
+                    Toast.makeText(this, "Задача #$taskId возвращена в очередь", Toast.LENGTH_SHORT).show()
+                } else {
+                    t.put("status", "cancelled")
+                    Toast.makeText(this, "Задача #$taskId отменена", Toast.LENGTH_SHORT).show()
+                }
                 break
             }
         }
