@@ -649,7 +649,7 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { view ->
                 val popup = PopupMenu(this@MainActivity, view)
                 popup.menu.add("📁 Проекты")
-                popup.menu.add("Новый чат")
+                popup.menu.add("Очистить чат")
                 popup.menu.add("Выбрать папку")
                 popup.menu.add("📥 Открыть папку загрузок")
                 popup.menu.add("Предпросмотр (Тест)")
