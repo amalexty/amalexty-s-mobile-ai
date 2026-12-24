@@ -3116,6 +3116,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private suspend fun runParallelAgents(tasksJsonStr: String): String {
+        val checkLower = task.lowercase()
+        if (checkLower.contains("mainactivity") || checkLower.contains("patch_self_code") || checkLower.contains("read_self_code") || checkLower.contains("self_code") || checkLower.contains("код прилож")) {
+            return "ОШИБКА: Вызов run_parallel_agents запрещён при редактировании MainActivity.kt (превышает лимит 250 000 токенов/мин). Используй напрямую read_self_code и patch_self_code в одиночном режиме!"
+        }
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val apiKeyRaw = prefs.getString("api_key", "") ?: ""
         if (apiKeyRaw.isEmpty()) return "Нет API ключа"
