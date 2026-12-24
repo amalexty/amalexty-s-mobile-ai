@@ -1669,7 +1669,7 @@ class MainActivity : AppCompatActivity() {
 
         msgWrapper.addView(bubble)
         messagesContainer.addView(msgWrapper)
-        scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
+        scrollView.post { scrollView.smoothScrollTo(0, messagesContainer.bottom) }
         return msgWrapper
     }
 
