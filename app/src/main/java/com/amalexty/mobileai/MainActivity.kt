@@ -1182,7 +1182,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 10, 0, 10)
         }
 
-        val availableModels = arrayOf("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.8-pro")
+        val availableModels = arrayOf("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash")
 
         fun addRoleSelector(label: String, prefKey: String, defaultModel: String): Spinner {
             val tv = TextView(this).apply {
@@ -1202,7 +1202,7 @@ class MainActivity : AppCompatActivity() {
             return spinner
         }
 
-        val spLead = addRoleSelector("👑 Тимлид-Архитектор:", "role_model_lead", "gemini-3.8-pro")
+        val spLead = addRoleSelector("👑 Тимлид-Архитектор:", "role_model_lead", "gemini-3.8-flash")
         val spCoder = addRoleSelector("💻 Кодер:", "role_model_coder", "gemini-3.8-flash")
         val spQa = addRoleSelector("🔍 Ресерчер-QA:", "role_model_qa", "gemini-3.5-flash-lite")
 
@@ -2630,14 +2630,14 @@ class MainActivity : AppCompatActivity() {
         }
         if (mode == "manual") {
             return when {
-                roleName.contains("Архитектор") || roleName.contains("Тимлид") -> prefs.getString("role_model_lead", "gemini-3.8-pro") ?: "gemini-3.8-pro"
+                roleName.contains("Архитектор") || roleName.contains("Тимлид") -> prefs.getString("role_model_lead", "gemini-3.8-flash") ?: "gemini-3.8-flash"
                 roleName.contains("Кодер") -> prefs.getString("role_model_coder", "gemini-3.8-flash") ?: "gemini-3.8-flash"
                 else -> prefs.getString("role_model_qa", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
             }
         }
         // Автовыбор (Умный роутинг)
         return when {
-            roleName.contains("Архитектор") || roleName.contains("Тимлид") -> "gemini-3.8-pro"
+            roleName.contains("Архитектор") || roleName.contains("Тимлид") -> "gemini-3.8-flash"
             roleName.contains("Кодер") -> "gemini-3.8-flash"
             else -> "gemini-3.5-flash-lite"
         }
@@ -2649,7 +2649,7 @@ class MainActivity : AppCompatActivity() {
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val currentModel = customModel ?: prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
-        val fallbackModels = listOf(currentModel, "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-3.8-pro").distinct()
+        val fallbackModels = listOf(currentModel, "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-3.8-flash").distinct()
 
         var lastErr: Exception? = null
         for (model in fallbackModels) {
