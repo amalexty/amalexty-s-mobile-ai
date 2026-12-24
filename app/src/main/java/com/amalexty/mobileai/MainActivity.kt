@@ -3355,7 +3355,7 @@ class MainActivity : AppCompatActivity() {
                 Thread.sleep(20000)
                 attempts++
                 val progress = (attempts * 100 / 18).coerceAtMost(95)
-                runOnUiThread {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
                     buildStatusMeter.setText("🟡 Сборка $repoName ($progress%)...")
                 }
                 try {
@@ -3398,7 +3398,7 @@ class MainActivity : AppCompatActivity() {
                                                 }
                                                 lastDownloadedApk = apkFile
                                                 
-                                                runOnUiThread {
+                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                     buildStatusMeter.setText("🟢 Сборка $repoName успешна")
                                                     buildStatusMeter.setTextColor(0xFF34A853.toInt())
                                                     (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
@@ -3412,7 +3412,7 @@ class MainActivity : AppCompatActivity() {
                                     val errLog = getLatestBuildError(repoName)
                                     if (repairCount < 3) {
                                         repairCount++
-                                        runOnUiThread {
+                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
                                             appendMessage("Система", "[Авторемонт $repoName ($repairCount/3): исправляю ошибку сборки...]\n$errLog", false, null, null)
                                         }
                                         // Запуск LLM для починки файлов в репозитории через read_repo_file / update_repo_file
