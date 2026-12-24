@@ -140,6 +140,7 @@ class MainActivity : AppCompatActivity() {
     private val history = JSONArray()
     private var currentProject = "Основной"
     private var lastDownloadedApk: File? = null
+    private var isBuildInProgressOrBroken = false
     
     private var hasCancelledDraft = false
     private var draftInitialShas = mutableMapOf<String, String>()
