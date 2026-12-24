@@ -75,8 +75,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun showThinkingBubble(initialStatus: String) {
         runOnUiThread {
-            if (thinkingBubbleView != null) {
-                thinkingStatusText?.setText(initialStatus)
+            if (liveStatusView != null) {
+                liveStatusView?.setText(initialStatus)
                 return@runOnUiThread
             }
             thinkingStartTime = System.currentTimeMillis()
@@ -148,9 +148,6 @@ class MainActivity : AppCompatActivity() {
                     val elapsedSec = ((System.currentTimeMillis() - thinkingStartTime) / 1000).toInt()
                     thinkingSeconds = elapsedSec
                     thinkingTimerText?.setText(" ($elapsedSec сек)")
-                    buildStatusMeter.setText("⚡ Генерирую ответ ($elapsedSec сек)...")
-                    buildStatusMeter.setTextColor(0xFF8AB4F8.toInt())
-                    (buildStatusMeter.background as? GradientDrawable)?.setColor(0x338AB4F8.toInt())
                 }
             }
         }
@@ -158,7 +155,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateThinkingBubble(status: String) {
         runOnUiThread {
-            thinkingStatusText?.setText(status)
             liveStatusView?.setText(status)
         }
     }
