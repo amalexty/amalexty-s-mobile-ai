@@ -539,6 +539,32 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { showTrafficDialog() }
         }
 
+        val ramMeter = TextView(this).apply {
+            setText("🧠 ОЗУ: расчет...")
+            setTextColor(0xFF81C995.toInt())
+            textSize = 11f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 12f
+                setColor(0x3381C995.toInt())
+            }
+            setPadding(14, 6, 14, 6)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, 4, 0, 0)
+            }
+        }
+
+        // Обновление RAM
+        try {
+            val actManager = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val memInfo = android.app.ActivityManager.MemoryInfo()
+            actManager.getMemoryInfo(memInfo)
+            val usedMem = memInfo.totalMem - memInfo.availMem
+            val usedMb = usedMem / (1024 * 1024)
+            val totalMb = memInfo.totalMem / (1024 * 1024)
+            ramMeter.setText("🧠 ОЗУ: $usedMb / $totalMb МБ (${((usedMem * 100) / memInfo.totalMem)}%)")
+        } catch (_: Exception) {}
+
         val curModel = prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
         val modelMeter = TextView(this).apply {
             setText("🤖 $curModel")
@@ -562,6 +588,14 @@ class MainActivity : AppCompatActivity() {
         chipsBar.addView(modelMeter)
         updateTrafficDisplay()
 
+        val chipsBarRow2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, 4, 0, 0)
+            }
+        }
+        chipsBarRow2.addView(ramMeter)
+
         buildStatusMeter = TextView(this).apply {
             setText("🟢 Статус: Готов к работе")
             setTextColor(0xFF34A853.toInt())
@@ -580,6 +614,7 @@ class MainActivity : AppCompatActivity() {
         titleContainer.addView(titleLabel)
         titleContainer.addView(statusLabel)
         titleContainer.addView(chipsBar)
+        titleContainer.addView(chipsBarRow2)
         titleContainer.addView(buildStatusMeter)
 
         val btnMenu = Button(this).apply {
