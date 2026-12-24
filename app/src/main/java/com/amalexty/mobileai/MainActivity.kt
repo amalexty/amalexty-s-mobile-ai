@@ -2134,6 +2134,12 @@ class MainActivity : AppCompatActivity() {
     private var sameErrorAttempts = 0
 
     private fun watchBuildAndInstall() {
+        val keepAliveIntent = Intent(this, AgentKeepAliveService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(keepAliveIntent)
+        } else {
+            startService(keepAliveIntent)
+        }
         watchJob?.cancel()
         watchJob = scope.launch(Dispatchers.IO) {
             val powerManager = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
@@ -2281,6 +2287,11 @@ class MainActivity : AppCompatActivity() {
                         wakeLock.release()
                     }
                 } catch (_: Exception) {}
+                stopService(Intent(this@MainActivity, AgentKeepAliveService::class.java))
+                val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                if (!pm.isInteractive) {
+                    sendNotification("Сборка завершена", "Сборка приложения на GitHub завершена.")
+                }
             }
         }
     }
