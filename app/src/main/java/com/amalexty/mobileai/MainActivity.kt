@@ -2454,13 +2454,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun installLatestApk(): String {
-        val apk = lastDownloadedApk ?: File(cacheDir, "update.apk").let { if (it.exists()) it else null }
-            ?: cacheDir.listFiles()?.firstOrNull { it.name.endsWith(".apk") }
+        val downloadsDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+        val apk = downloadsDir.listFiles()?.filter { it.name.endsWith(".apk") && !it.name.contains("self_update") && !it.name.contains("update.apk") }?.maxByOrNull { it.lastModified() }
+            ?: cacheDir.listFiles()?.filter { it.name.endsWith(".apk") && !it.name.contains("self_update") && !it.name.contains("update.apk") }?.maxByOrNull { it.lastModified() }
+            ?: lastDownloadedApk?.takeIf { !it.name.contains("self_update") && !it.name.contains("update.apk") }
+
         if (apk != null && apk.exists()) {
-            runOnUiThread { promptApkInstall(apk, "Установка APK") }
-            return "Открываю установщик для APK: ${apk.name}"
+            runOnUiThread { promptApkInstall(apk, "Установка приложения ${apk.name}") }
+            return "Открываю установщик для внешнего приложения: ${apk.name}"
         }
-        return "Скачанный APK-файл не найден. Сначала выполните сборку или скачайте обновление."
+        return "Скачанный APK-файл внешнего приложения не найден в папке Загрузки."
     }
 
     private fun buildExternalApk(repoName: String, filesJsonStr: String): String {
@@ -2591,7 +2594,111 @@ class MainActivity : AppCompatActivity() {
             }
             putWf.inputStream.close()
 
-            return "Репозиторий создан/обновлен, файлы загружены последовательно, сборка APK запущена!"
+            // Цикл автономного контроля сборки внешнего репозитория с авторемонтом и сохранением в Downloads
+            var attempts = 0
+            var repairCount = 0
+            while (attempts < 18) {
+                Thread.sleep(20000)
+                attempts++
+                val progress = (attempts * 100 / 18).coerceAtMost(95)
+                runOnUiThread {
+                    buildStatusMeter.setText("🟡 Сборка $repoName ($progress%)...")
+                }
+                try {
+                    val runsUrl = URL("https://$h/repos/$owner/$repoName/actions/runs?per_page=1")
+                    val rConn = (runsUrl.openConnection() as HttpURLConnection).apply {
+                        setRequestProperty("Authorization", "Bearer $ghToken")
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                    }
+                    if (rConn.responseCode in 200..299) {
+                        val runJson = JSONObject(rConn.inputStream.bufferedReader().use { it.readText() })
+                        val runs = runJson.getJSONArray("workflow_runs")
+                        if (runs.length() > 0) {
+                            val run = runs.getJSONObject(0)
+                            val status = run.optString("status", "")
+                            val conclusion = run.optString("conclusion", "")
+                            
+                            if (status == "completed") {
+                                if (conclusion == "success") {
+                                    // Скачивание из релиза
+                                    val relUrl = URL("https://$h/repos/$owner/$repoName/releases?per_page=1")
+                                    val relConn = (relUrl.openConnection() as HttpURLConnection).apply {
+                                        setRequestProperty("Authorization", "Bearer $ghToken")
+                                        setRequestProperty("Accept", "application/vnd.github+json")
+                                    }
+                                    if (relConn.responseCode in 200..299) {
+                                        val relArr = JSONArray(relConn.inputStream.bufferedReader().use { it.readText() })
+                                        if (relArr.length() > 0) {
+                                            val assets = relArr.getJSONObject(0).getJSONArray("assets")
+                                            if (assets.length() > 0) {
+                                                val assetUrl = assets.getJSONObject(0).getString("url")
+                                                val dlConn = (URL(assetUrl).openConnection() as HttpURLConnection).apply {
+                                                    setRequestProperty("Authorization", "Bearer $ghToken")
+                                                    setRequestProperty("Accept", "application/octet-stream")
+                                                }
+                                                val downloadsDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+                                                if (!downloadsDir.exists()) downloadsDir.mkdirs()
+                                                val apkFile = File(downloadsDir, "$repoName.apk")
+                                                dlConn.inputStream.use { inp ->
+                                                    apkFile.outputStream().use { out -> inp.copyTo(out) }
+                                                }
+                                                lastDownloadedApk = apkFile
+                                                
+                                                runOnUiThread {
+                                                    buildStatusMeter.setText("🟢 Сборка $repoName успешна")
+                                                    buildStatusMeter.setTextColor(0xFF34A853.toInt())
+                                                    (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
+                                                    promptApkInstall(apkFile, "Приложение $repoName готово!")
+                                                }
+                                                return "Сборка приложения $repoName успешно завершена и сохранена в Downloads/$repoName.apk!"
+                                            }
+                                        }
+                                    }
+                                } else if (conclusion == "failure") {
+                                    val errLog = getLatestBuildError(repoName)
+                                    if (repairCount < 3) {
+                                        repairCount++
+                                        runOnUiThread {
+                                            appendMessage("Система", "[Авторемонт $repoName ($repairCount/3): исправляю ошибку сборки...]\n$errLog", false, null, null)
+                                        }
+                                        // Запуск LLM для починки файлов в репозитории через read_repo_file / update_repo_file
+                                        try {
+                                            val apiKey = getApiKeysList().firstOrNull() ?: ""
+                                            if (apiKey.isNotEmpty()) {
+                                                val repairPrompt = "В репозитории $repoName сборка APK упала с ошибкой:\n$errLog\n\nПрочитай нужные файлы через read_repo_file(repo_name='$repoName', ...), исправь ошибку и вызови update_repo_file с исправленным кодом, после чего запусти новую сборку (или просто обнови код)."
+                                                // Вызываем прямой эндпоинт LLM для исправления
+                                                val subHistory = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", repairPrompt))))
+                                                val res = callGeminiDirect(apiKey, subHistory, getFullConstitutionWithMemory())
+                                                val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
+                                                val rParts = candidate.getJSONArray("parts")
+                                                for (pi in 0 until rParts.length()) {
+                                                    val part = rParts.getJSONObject(pi)
+                                                    if (part.has("functionCall")) {
+                                                        val fc = part.getJSONObject("functionCall")
+                                                        val fn = fc.getString("name")
+                                                        val args = fc.optJSONObject("args") ?: JSONObject()
+                                                        if (fn == "update_repo_file") {
+                                                            updateRepoFile(repoName, args.getString("file_path"), args.getString("content"), args.getString("commit_msg"))
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        } catch (_: Exception) {}
+                                    } else {
+                                        runOnUiThread {
+                                            buildStatusMeter.setText("❌ Ошибка сборки $repoName")
+                                            buildStatusMeter.setTextColor(0xFFFF453A.toInt())
+                                        }
+                                        return "Сборка приложения $repoName упала после 3 попыток авторемонта:\n$errLog"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } catch (_: Exception) {}
+            }
+
+            return "Репозиторий $repoName создан, запущен мониторинг сборки."
         } catch (e: Exception) {
             return "Ошибка: ${e.message}"
         }
