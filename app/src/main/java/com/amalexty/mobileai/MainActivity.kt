@@ -54,6 +54,44 @@ class MainActivity : AppCompatActivity() {
 
     class AgentKeepAliveService : android.app.Service() {
         override fun onBind(intent: Intent?): android.os.IBinder? = null
+
+        companion object {
+            private var instance: AgentKeepAliveService? = null
+            fun updateNotification(context: Context, title: String, text: String, progress: Int = -1, max: Int = 100, indeterminate: Boolean = true) {
+                try {
+                    val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        val channel = NotificationChannel(
+                            "agent_bg",
+                            "Фоновая служба агента",
+                            NotificationManager.IMPORTANCE_LOW
+                        ).apply {
+                            description = "Поддерживает работу суперагента Mobile AI в фоне"
+                        }
+                        notificationManager.createNotificationChannel(channel)
+                    }
+                    val builder = NotificationCompat.Builder(context, "agent_bg")
+                        .setSmallIcon(android.R.drawable.ic_dialog_info)
+                        .setContentTitle(title)
+                        .setContentText(text)
+                        .setPriority(NotificationCompat.PRIORITY_LOW)
+                        .setOnlyAlertOnce(true)
+                    
+                    if (progress >= 0) {
+                        builder.setProgress(max, progress, indeterminate)
+                    } else {
+                        builder.setProgress(0, 0, indeterminate)
+                    }
+                    notificationManager.notify(101, builder.build())
+                } catch (_: Exception) {}
+            }
+        }
+
+        override fun onCreate() {
+            super.onCreate()
+            instance = this
+        }
+
         override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val channel = NotificationChannel(
@@ -71,6 +109,7 @@ class MainActivity : AppCompatActivity() {
                 .setContentTitle("Mobile AI")
                 .setContentText("Mobile AI работает в фоне...")
                 .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setProgress(0, 0, true)
                 .build()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(101, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -80,6 +119,7 @@ class MainActivity : AppCompatActivity() {
             return START_STICKY
         }
         override fun onDestroy() {
+            instance = null
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 stopForeground(STOP_FOREGROUND_REMOVE)
             } else {
