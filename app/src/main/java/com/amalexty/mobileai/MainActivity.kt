@@ -555,7 +555,7 @@ class MainActivity : AppCompatActivity() {
         bottomBar.addView(btnSend)
 
         root.addView(topBar)
-        root.addView(scrollView)
+        root.addView(scrollWrapper)
         root.addView(webView)
         root.addView(attachmentLabel)
         root.addView(bottomBar)
