@@ -1,7 +1,5 @@
 package com.amalexty.mobileai
 
-var lastDownloadedApk: java.io.File? = null
-
 import android.app.AlertDialog
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -89,38 +87,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-            private val history = org.json.JSONArray()
-    private var currentProject: String = "Основной"
-    private var folderUri: android.net.Uri? = null
-    
-
-    private fun deleteRepo(repoName: String): String {
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
-        val h = "api.github" + ".com"
-        val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
-        try {
-            val urlStr = "https://$h/repos/$targetRepo"
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                requestMethod = "DELETE"
-                setRequestProperty("Authorization", "Bearer $ghToken")
-                setRequestProperty("Accept", "application/vnd.github+json")
-            }
-            if (conn.responseCode in 200..299 || conn.responseCode == 204) {
-                return "Репозиторий $targetRepo успешно удален."
-            } else {
-                val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
-                return "Ошибка удаления репозитория (HTTP ${conn.responseCode}): $err"
-            }
-        } catch (e: Exception) {
-            return "Ошибка deleteRepo: ${e.message}"
-        }
-    }
-}
-
-}
-
-
-    override fun onCreate() {
+        override fun onCreate() {
             super.onCreate()
             instance = this
         }
@@ -162,21 +129,10 @@ class MainActivity : AppCompatActivity() {
             super.onDestroy()
         }
     }
-    data class TaskItem(
-        val id: Int,
-        val prompt: String,
-        var status: String, // "⏳ В очереди", "⚡ Выполняется...", "✅ Выполнено"
-        val modifiedFiles: MutableMap<String, String?> = mutableMapOf(),
-        val createdLocalFiles: MutableList<File> = mutableListOf(),
-        var targetRepo: String = "",
-        var runId: Long = 0L
-    )
-
-    private val allTasks = mutableListOf<TaskItem>()
-    private val taskQueue = java.util.LinkedList<TaskItem>()
-    private var taskCounter = 0
-    private lateinit var taskListContainer: LinearLayout
-    private lateinit var btnStopAll: Button
+    private var folderUri: Uri? = null
+    private val history = JSONArray()
+    private var currentProject = "Основной"
+    private var lastDownloadedApk: File? = null
     
     private var hasCancelledDraft = false
     private var draftInitialShas = mutableMapOf<String, String>()
@@ -877,23 +833,75 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL 
         }
 
+        val btnAttach = Button(this).apply {
+            setText("📎")
+            textSize = 20f
+            setTextColor(0xFFF1F3F4.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 24f
+                setColor(0xFF2D2F36.toInt())
+            }
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(110, 110)
+            setOnClickListener { pickFileLauncher.launch("*/*") }
+        }
+
+        val inputBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 28f
+            setColor(0xFF1B1C20.toInt())
+            setStroke(2, 0xFF2E3038.toInt())
+        }
+        
+        inputEdit = EditText(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, 110, 1.0f).apply {
+                setMargins(12, 0, 12, 0)
+            }
+            hint = "Спросите агента..."
+            setHintTextColor(0xFF9AA0A6.toInt())
+            setTextColor(0xFFF1F3F4.toInt())
+            background = inputBg
+            setPadding(28, 0, 28, 0)
+            textSize = 15.5f
+            isFocusable = true
+            isFocusableInTouchMode = true
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        btnSend = Button(this).apply {
+            setText("▶")
+            textSize = 16f
+            setTextColor(0xFFFFFFFF.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 28f
+                setColor(0xFF8AB4F8.toInt())
+            }
+            layoutParams = LinearLayout.LayoutParams(110, 110)
+            setOnClickListener { 
+                val job = currentJob
+                if (job != null && job.isActive) {
+                    job.cancel()
+                    currentJob = null
+                    cleanupHistoryOnError()
+                    appendMessage("Система", "[Запрос отменен]", false, null, null)
+                    setSendButtonState(false)
+                } else {
+                    sendMessage(inputEdit.text.toString().trim(), attachedFileUri, attachedMimeType)
+                }
+            } 
+        }
+
         bottomBar.addView(btnAttach)
         bottomBar.addView(inputEdit)
         bottomBar.addView(btnSend)
-        bottomBar.addView(btnStopAll)
-
-        taskListContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(16, 8, 16, 8)
-            setBackgroundColor(0xFF141416.toInt())
-            visibility = View.GONE
-        }
 
         root.addView(topBar)
         root.addView(scrollWrapper)
         root.addView(webView)
         root.addView(attachmentLabel)
-        root.addView(taskListContainer)
         root.addView(bottomBar)
         setContentView(root)
 
@@ -1762,120 +1770,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateTasksUI() {
-        runOnUiThread {
-            taskListContainer.removeAllViews()
-            if (allTasks.isEmpty()) {
-                taskListContainer.visibility = View.GONE
-                btnStopAll.visibility = View.GONE
-                return@runOnUiThread
-            }
-            taskListContainer.visibility = View.VISIBLE
-            btnStopAll.visibility = View.VISIBLE
-
-            for (task in allTasks) {
-                val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    setPadding(20, 12, 20, 12)
-                    gravity = Gravity.CENTER_VERTICAL
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = 16f
-                        setColor(if (task.status.contains("Выполняется")) 0xFF283244.toInt() else 0xFF1C1E24.toInt())
-                    }
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                        setMargins(0, 4, 0, 4)
-                    }
-                }
-
-                val tvInfo = TextView(this).apply {
-                    setText("Task #${task.id}: [${task.status}] ${task.prompt.take(35)}...")
-                    setTextColor(0xFFFFFFFF.toInt())
-                    textSize = 13f
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                }
-
-                val btnCancelTask = Button(this).apply {
-                    setText("✕")
-                    textSize = 12f
-                    setTextColor(0xFFFF453A.toInt())
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = 12f
-                        setColor(0x33FF453A.toInt())
-                    }
-                    layoutParams = LinearLayout.LayoutParams(64, 64)
-                    setOnClickListener {
-                        cancelTask(task)
-                    }
-                }
-
-                card.addView(tvInfo)
-                card.addView(btnCancelTask)
-                taskListContainer.addView(card)
-            }
-        }
-    }
-
-    private fun cancelTask(task: TaskItem) {
-        task.status = "❌ Отменено"
-        updateTasksUI()
-        scope.launch(Dispatchers.IO) {
-            try {
-                for (file in task.createdLocalFiles) {
-                    if (file.exists()) file.delete()
-                }
-                val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
-                val h = "api.github" + ".com"
-                for ((rKey, initialSha) in task.modifiedFiles) {
-                    if (initialSha != null && rKey.isNotEmpty()) {
-                        try {
-                            val refUrl = URL("https://$h/repos/$rKey/git/refs/heads/main")
-                            val rConn = (refUrl.openConnection() as HttpURLConnection).apply {
-                                requestMethod = "PATCH"
-                                setRequestProperty("Authorization", "Bearer $ghToken")
-                                setRequestProperty("Accept", "application/vnd.github+json")
-                                setRequestProperty("Content-Type", "application/json")
-                                doOutput = true
-                            }
-                            val refBody = JSONObject().put("sha", initialSha).put("force", true)
-                            rConn.outputStream.use { it.write(refBody.toString().toByteArray()) }
-                            rConn.responseCode
-                        } catch (_: Exception) {}
-                    }
-                }
-                if (task.targetRepo.isNotEmpty() && task.runId > 0) {
-                    try {
-                        val cancelUrl = URL("https://$h/repos/${task.targetRepo}/actions/runs/${task.runId}/cancel")
-                        val cConn = (cancelUrl.openConnection() as HttpURLConnection).apply {
-                            requestMethod = "POST"
-                            setRequestProperty("Authorization", "Bearer $ghToken")
-                            setRequestProperty("Accept", "application/vnd.github+json")
-                        }
-                        cConn.responseCode
-                    } catch (_: Exception) {}
-                }
-            } catch (_: Exception) {}
-        }
-        withContext(Dispatchers.Main) {
-            appendMessage("Система", "⏹ Задача #${task.id} отменена, все изменения откачены.", false, null, null)
-        }
-    }
-
-    private fun stopAllTasksAndRollback() {
-        for (task in allTasks) {
-            if (task.status.contains("Выполняется") || task.status.contains("В очереди")) {
-                cancelTask(task)
-            }
-        }
-        currentJob?.cancel()
-        currentJob = null
-        allTasks.clear()
-        taskQueue.clear()
-        updateTasksUI()
-        setSendButtonState(false)
-        hideThinkingBubble()
-        appendMessage("Система", "⏹ Все активные задачи остановлены, наработки откачены.", false, null, null)
+    private fun updateStatus() {
+        val fName = folderUri?.let { DocumentFile.fromTreeUri(this, it)?.name } ?: "Папка не выбрана"
+        statusLabel.setText("📁 $currentProject | $fName")
     }
 
     private fun addAiTraffic(bytes: Long) {
@@ -2128,11 +2025,12 @@ class MainActivity : AppCompatActivity() {
         if (webView.visibility == View.VISIBLE) {
             webView.visibility = View.GONE; scrollView.visibility = View.VISIBLE; return
         }
-            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
-            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
-            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
-            val cacheOut = java.io.File(cacheDir, outputFile)
-            srcFile.copyTo(cacheIn, overwrite = true)
+        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) }
+        if (dir == null) { Toast.makeText(this, "Папка не выбрана", Toast.LENGTH_SHORT).show(); return }
+
+        val files = dir.listFiles()
+        val mediaFile = files.filter { 
+            val name = it.name?.lowercase() ?: ""
             name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".mp4")
         }.maxByOrNull { it.lastModified() }
 
@@ -2571,21 +2469,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun listFiles(): String {
-            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
-            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
-            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
-            val cacheOut = java.io.File(cacheDir, outputFile)
-            srcFile.copyTo(cacheIn, overwrite = true)
+        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
+        return dir.listFiles().mapNotNull { it.name }.joinToString(", ")
+    }
+
+    private fun readFile(name: String): String {
+        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
         val file = dir.findFile(name) ?: return "Файл не найден"
         return contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { it.readText() } ?: ""
     }
 
     private fun writeFile(name: String, content: String): String {
-            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
-            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
-            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
-            val cacheOut = java.io.File(cacheDir, outputFile)
-            srcFile.copyTo(cacheIn, overwrite = true)
+        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
+        dir.findFile(name)?.delete()
+        val f = dir.createFile("application/octet-stream", name) ?: return "Ошибка записи"
+        contentResolver.openOutputStream(f.uri)?.use { it.write(content.toByteArray()) }
+        try {
+            val cacheFile = File(cacheDir, name)
             if (cacheFile.exists()) draftCreatedFiles.add(cacheFile)
             val docFile = DocumentFile.fromSingleUri(this, f.uri)
             if (docFile != null) {
@@ -2596,11 +2496,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun searchLocalFiles(query: String): String {
-            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
-            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
-            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
-            val cacheOut = java.io.File(cacheDir, outputFile)
-            srcFile.copyTo(cacheIn, overwrite = true)
+        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
+        val results = mutableListOf<String>()
+        dir.listFiles().forEach { file ->
+            val name = file.name ?: ""
+            if (name.contains(query, ignoreCase = true)) {
+                results.add(name)
             } else {
                 try {
                     val content = contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { it.readText() } ?: ""
@@ -2626,11 +2527,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun downloadImageFromWeb(queryOrUrl: String, filename: String): String {
-            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
-            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
-            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
-            val cacheOut = java.io.File(cacheDir, outputFile)
-            srcFile.copyTo(cacheIn, overwrite = true)
+        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
+        try {
+            val imgUrlStr = if (queryOrUrl.startsWith("http://") || queryOrUrl.startsWith("https://")) {
+                queryOrUrl
+            } else {
+                val encoded = URLEncoder.encode(queryOrUrl, "UTF-8")
                 val api = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=filetype:bitmap+$encoded&gsrlimit=3&prop=imageinfo&iiprop=url&format=json"
                 val conn = (URL(api).openConnection() as HttpURLConnection).apply {
                     setRequestProperty("User-Agent", "MobileAI/1.0")
@@ -2882,23 +2784,69 @@ class MainActivity : AppCompatActivity() {
 
     private fun sendMessage(text: String, mediaUri: Uri?, mimeType: String?) {
         if (text.isEmpty() && mediaUri == null) return
-
-        val newTask = TaskItem(
-            id = ++taskCounter,
-            prompt = text,
-            status = "⏳ В очереди"
-        )
-        allTasks.add(newTask)
-        taskQueue.add(newTask)
-        updateTasksUI()
+        
+        val isRetryOrContinue = hasCancelledDraft && (text.trim().equals(lastCancelledPrompt.trim(), ignoreCase = true) || text.contains("продолж", ignoreCase = true) || text.contains("додел", ignoreCase = true))
+        
+        if (hasCancelledDraft && !isRetryOrContinue) {
+            // Откатываем черновики прошлой отмененной задачи
+            try {
+                for (file in draftCreatedFiles) {
+                    if (file.exists()) file.delete()
+                }
+                val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
+                val h = "api.github" + ".com"
+                for ((rKey, initialSha) in draftInitialShas) {
+                    try {
+                        val refUrl = URL("https://$h/repos/$rKey/git/refs/heads/main")
+                        val rConn = (refUrl.openConnection() as HttpURLConnection).apply {
+                            requestMethod = "PATCH"
+                            setRequestProperty("Authorization", "Bearer $ghToken")
+                            setRequestProperty("Accept", "application/vnd.github+json")
+                            setRequestProperty("Content-Type", "application/json")
+                            doOutput = true
+                        }
+                        val refBody = JSONObject().put("sha", initialSha).put("force", true)
+                        rConn.outputStream.use { it.write(refBody.toString().toByteArray()) }
+                        rConn.responseCode
+                    } catch (_: Exception) {}
+                }
+                // Удаляем обрывки отмененного хода из истории
+                while (history.length() > 0) {
+                    val last = history.optJSONObject(history.length() - 1) ?: break
+                    val role = last.optString("role")
+                    val parts = last.optJSONArray("parts")
+                    val hasText = parts != null && parts.length() > 0 && parts.getJSONObject(0).has("text")
+                    if (role == "user" && hasText && last.toString().contains(lastCancelledPrompt)) {
+                        history.remove(history.length() - 1)
+                        break
+                    }
+                    history.remove(history.length() - 1)
+                }
+                saveHistory()
+            } catch (_: Exception) {}
+            hasCancelledDraft = false
+            draftInitialShas.clear()
+            draftCreatedFiles.clear()
+            statusLabel.setText("📁 $currentProject | 🧹 Черновик отмененной задачи очищен, выполняю новый запрос...")
+        } else if (isRetryOrContinue) {
+            hasCancelledDraft = false
+        }
 
         lastUserText = text; lastUserUri = mediaUri; lastUserMime = mimeType
         inputEdit.setText("")
         attachedFileUri = null; attachedMimeType = null
         attachedFileName = null
         attachmentLabel.visibility = View.GONE
+        
+        // Сохраняем pending prompt на случай вылета
+        getSharedPreferences("prefs", MODE_PRIVATE).edit()
+            .putString("pending_user_prompt", text)
+            .putInt("pending_retry_count", 0)
+            .apply()
 
         appendMessage("Вы", text.ifEmpty { "[Медиафайл]" }, true, mediaUri, mimeType)
+
+        // Восстанавливаем фокус и курсор на поле ввода
         inputEdit.requestFocus()
 
         val parts = JSONArray()
@@ -2913,31 +2861,24 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {}
         }
         history.put(JSONObject().put("role", "user").put("parts", parts))
+        
         compressHistoryIfNeeded()
         saveHistory()
 
-        if (currentJob == null || !currentJob!!.isActive) {
-            processNextTaskInQueue()
-        }
-    }
-
-    private fun processNextTaskInQueue() {
-        val task = taskQueue.poll() ?: run {
-            setSendButtonState(false)
-            updateTasksUI()
-            return
-        }
-
-        task.status = "⚡ Выполняется..."
-        updateTasksUI()
         setSendButtonState(true)
-        showThinkingBubble("✦ Выполняю задачу #${task.id}: ${task.prompt}...")
+        showThinkingBubble("✦ Думаю над ответом...")
+
+        if (!hasCancelledDraft) {
+            draftInitialShas.clear()
+            draftCreatedFiles.clear()
+        }
+        val historyInitialLength = history.length() - 1
 
         currentJob = CoroutineScope(Dispatchers.Main).launch {
             try {
                 var parallelAgentsCalls = 0
                 var keepGoing = true
-                while (keepGoing && task.status != "❌ Отменено") {
+                while (keepGoing) {
                     val res = withContext(Dispatchers.IO) { callGeminiWithKeyPool() }
                     val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
                     history.put(candidate)
@@ -2957,7 +2898,7 @@ class MainActivity : AppCompatActivity() {
                             val fn = fc.getString("name")
                             val args = fc.optJSONObject("args") ?: JSONObject()
                             
-                            updateThinkingBubble("⚙️ Задача #${task.id} -> $fn...")
+                            updateThinkingBubble("⚙️ Выполняю: $fn...")
 
                             val toolOut = withContext(Dispatchers.IO) {
                                 val k = getApiKeysList().firstOrNull() ?: ""
@@ -2967,7 +2908,7 @@ class MainActivity : AppCompatActivity() {
                                         val fnName = args.getString("filename")
                                         val fRes = writeFile(fnName, args.getString("content"))
                                         val cf = File(cacheDir, fnName)
-                                        if (cf.exists()) task.createdLocalFiles.add(cf)
+                                        if (cf.exists()) draftCreatedFiles.add(cf)
                                         fRes
                                     }
                                     "list_files" -> listFiles()
@@ -2976,8 +2917,7 @@ class MainActivity : AppCompatActivity() {
                                     "read_self_code" -> readSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") })
                                     "update_self_code" -> {
                                         val targetRepo = repo
-                                        task.targetRepo = targetRepo
-                                        if (!task.modifiedFiles.containsKey(targetRepo)) {
+                                        if (!draftInitialShas.containsKey(targetRepo)) {
                                             try {
                                                 val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
                                                 val h = "api.github" + ".com"
@@ -2987,7 +2927,7 @@ class MainActivity : AppCompatActivity() {
                                                 }
                                                 if (conn.responseCode in 200..299) {
                                                     val sha = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getJSONObject("object").getString("sha")
-                                                    task.modifiedFiles[targetRepo] = sha
+                                                    draftInitialShas[targetRepo] = sha
                                                 }
                                             } catch (_: Exception) {}
                                         }
@@ -2995,8 +2935,7 @@ class MainActivity : AppCompatActivity() {
                                     }
                                     "patch_self_code" -> {
                                         val targetRepo = repo
-                                        task.targetRepo = targetRepo
-                                        if (!task.modifiedFiles.containsKey(targetRepo)) {
+                                        if (!draftInitialShas.containsKey(targetRepo)) {
                                             try {
                                                 val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
                                                 val h = "api.github" + ".com"
@@ -3006,7 +2945,7 @@ class MainActivity : AppCompatActivity() {
                                                 }
                                                 if (conn.responseCode in 200..299) {
                                                     val sha = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getJSONObject("object").getString("sha")
-                                                    task.modifiedFiles[targetRepo] = sha
+                                                    draftInitialShas[targetRepo] = sha
                                                 }
                                             } catch (_: Exception) {}
                                         }
@@ -3015,8 +2954,7 @@ class MainActivity : AppCompatActivity() {
                                     "update_repo_file" -> {
                                         val rName = args.getString("repo_name")
                                         val targetRepo = if (rName.contains("/")) rName else "amalexty/$rName"
-                                        task.targetRepo = targetRepo
-                                        if (!task.modifiedFiles.containsKey(targetRepo)) {
+                                        if (!draftInitialShas.containsKey(targetRepo)) {
                                             try {
                                                 val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
                                                 val h = "api.github" + ".com"
@@ -3026,7 +2964,7 @@ class MainActivity : AppCompatActivity() {
                                                 }
                                                 if (conn.responseCode in 200..299) {
                                                     val sha = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getJSONObject("object").getString("sha")
-                                                    task.modifiedFiles[targetRepo] = sha
+                                                    draftInitialShas[targetRepo] = sha
                                                 }
                                             } catch (_: Exception) {}
                                         }
@@ -3036,11 +2974,12 @@ class MainActivity : AppCompatActivity() {
                                     "forget_memory" -> forgetMemory(args.getString("keyword"))
                                     "generate_image" -> {
                                         val resGen = generateImage(args.getString("prompt"), args.getString("filename"), k)
-            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
-            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
-            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
-            val cacheOut = java.io.File(cacheDir, outputFile)
-            srcFile.copyTo(cacheIn, overwrite = true)
+                                        val dir = folderUri?.let { DocumentFile.fromTreeUri(this@MainActivity, it) }
+                                        val f = dir?.findFile(args.getString("filename"))
+                                        if (f != null) {
+                                            runOnUiThread {
+                                                appendMessage("AI", "Сгенерированная картинка: ${args.getString("filename")}", false, f.uri, "image/*")
+                                            }
                                         }
                                         resGen
                                     }
@@ -3054,7 +2993,7 @@ class MainActivity : AppCompatActivity() {
                                     "build_external_apk" -> buildExternalApk(args.getString("repo_name"), args.getString("files_json"))
                                     "run_parallel_agents" -> {
                                         if (parallelAgentsCalls >= 1) {
-                                            "Ошибка: подагенты уже запускались в этом запросе."
+                                            "Ошибка: подагенты уже запускались в этом запросе. Выполни дальнейшие действия напрямую своими инструментами без повторного вызова run_parallel_agents."
                                         } else {
                                             parallelAgentsCalls++
                                             runParallelAgents(args.getString("tasks_json"))
@@ -3064,6 +3003,8 @@ class MainActivity : AppCompatActivity() {
                                     else -> "Неизвестный инструмент: $fn"
                                 }
                             }
+                            statusLabel.setText("📁 $currentProject | ⚙️ Действие: $fn")
+                            updateThinkingBubble("⚙️ Действие: $fn")
                             val toolResObj = JSONObject().put("name", fn).put("response", JSONObject().put("result", toolOut))
                             history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(
                                 JSONObject().put("functionResponse", toolResObj)
@@ -3074,24 +3015,60 @@ class MainActivity : AppCompatActivity() {
                     }
                     keepGoing = hasCall
                 }
-                task.status = "✅ Выполнено"
-                updateTasksUI()
-                // Удаляем из списка выполненную задачу через 5 секунд
-                scope.launch {
-                    delay(5000)
-                    allTasks.remove(task)
-                    updateTasksUI()
-                }
+                // Успешное завершение задачи — очищаем pending prompt
+                getSharedPreferences("prefs", MODE_PRIVATE).edit()
+                    .remove("pending_user_prompt")
+                    .remove("pending_retry_count")
+                    .apply()
             } catch (e: kotlinx.coroutines.CancellationException) {
-                task.status = "❌ Отменено"
-                updateTasksUI()
+                hasCancelledDraft = true
+                lastCancelledPrompt = text
+                withContext(NonCancellable + Dispatchers.IO) {
+                    try {
+                        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
+                        val h = "api.github" + ".com"
+                        for ((rKey, _) in draftInitialShas) {
+                            try {
+                                val runsUrl = URL("https://$h/repos/$rKey/actions/runs?per_page=1")
+                                val runsConn = (runsUrl.openConnection() as HttpURLConnection).apply {
+                                    setRequestProperty("Authorization", "Bearer $ghToken")
+                                    setRequestProperty("Accept", "application/vnd.github+json")
+                                }
+                                if (runsConn.responseCode in 200..299) {
+                                    val runsJson = JSONObject(runsConn.inputStream.bufferedReader().use { it.readText() })
+                                    val runs = runsJson.getJSONArray("workflow_runs")
+                                    if (runs.length() > 0) {
+                                        val run = runs.getJSONObject(0)
+                                        val runStatus = run.optString("status", "")
+                                        val runId = run.getLong("id")
+                                        if (runStatus == "in_progress" || runStatus == "queued") {
+                                            val cancelUrl = URL("https://$h/repos/$rKey/actions/runs/$runId/cancel")
+                                            val cConn = (cancelUrl.openConnection() as HttpURLConnection).apply {
+                                                requestMethod = "POST"
+                                                setRequestProperty("Authorization", "Bearer $ghToken")
+                                                setRequestProperty("Accept", "application/vnd.github+json")
+                                            }
+                                            cConn.responseCode
+                                        }
+                                    }
+                                }
+                            } catch (_: Exception) {}
+                        }
+                    } catch (_: Exception) {}
+                }
+                withContext(Dispatchers.Main) {
+                    statusLabel.setText("📁 $currentProject | ⏹ Остановлено (наработки сохранены для повтора)")
+                }
             } catch (e: Exception) {
-                task.status = "❌ Ошибка"
-                updateTasksUI()
-                appendMessage("Ошибка", e.message ?: "Сбой выполнения задачи #${task.id}", false, null, null)
+                cleanupHistoryOnError()
+                val errBubble = appendMessage("Ошибка", e.message ?: "Сбой сети", false, null, null)
+                (errBubble as? LinearLayout)?.addView(Button(this@MainActivity).apply {
+                    setText("🔄 Повторить")
+                    setOnClickListener { sendMessage(lastUserText, lastUserUri, lastUserMime) }
+                })
             } finally {
                 hideThinkingBubble()
-                processNextTaskInQueue()
+                setSendButtonState(false)
             }
         }
     }
@@ -3160,12 +3137,13 @@ class MainActivity : AppCompatActivity() {
         return JSONObject(responseText)
     }
 
-    fun generateImage(prompt: String, filename: String, apiKey: String): String {
-            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
-            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
-            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
-            val cacheOut = java.io.File(cacheDir, outputFile)
-            srcFile.copyTo(cacheIn, overwrite = true)
+    private fun generateImage(prompt: String, filename: String, apiKey: String): String {
+        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
+        val host = "generativelanguage" + ".googleapis.com"
+        val url = URL("https://$host/v1beta/models/imagen-3.0-generate-002:predict")
+        val payload = JSONObject().put("instances", JSONArray().put(JSONObject().put("prompt", prompt)))
+            .put("parameters", JSONObject().put("sampleCount", 1).put("aspectRatio", "1:1"))
+
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             setRequestProperty("Content-Type", "application/json")
@@ -3174,7 +3152,7 @@ class MainActivity : AppCompatActivity() {
         }
         conn.outputStream.use { it.write(payload.toString().toByteArray()) }
         if (conn.responseCode !in 200..299) {
-            val err = conn.errorStream?.bufferedReader()?.readText() ?: ""
+            val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
             throw Exception("HTTP ${conn.responseCode}: $err")
         }
         val resp = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
@@ -3185,48 +3163,49 @@ class MainActivity : AppCompatActivity() {
         val f = dir.createFile("image/png", filename) ?: return "Ошибка сохранения файла"
         contentResolver.openOutputStream(f.uri)?.use { it.write(bytes) }
         return "Картинка создана: $filename"
-    
+    }
 
-    fun runFfmpeg(cmd: String, inputFile: String, outputFile: String): String {
-            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
-            val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
-            val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
-            val cacheOut = java.io.File(cacheDir, outputFile)
-            srcFile.copyTo(cacheIn, overwrite = true)
+    private fun runFfmpeg(cmd: String, inputFile: String, outputFile: String): String {
+        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
+        val srcFile = dir.findFile(inputFile) ?: return "Входной файл не найден"
+        val cacheIn = File(cacheDir, inputFile)
+        val cacheOut = File(cacheDir, outputFile)
+
+        contentResolver.openInputStream(srcFile.uri)?.use { inp -> cacheIn.outputStream().use { inp.copyTo(it) } }
         if (cacheOut.exists()) cacheOut.delete()
 
         val finalCmd = cmd.replace("{in}", cacheIn.absolutePath).replace("{out}", cacheOut.absolutePath)
         val session = FFmpegKit.execute(finalCmd)
         if (session.returnCode.isValueSuccess) {
             if (!cacheOut.exists()) return "Файл не создан"
-            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
-            val destFile = java.io.File(outDir, outputFile)
-            cacheOut.copyTo(destFile, overwrite = true)
+            dir.findFile(outputFile)?.delete()
+            val destDoc = dir.createFile("video/mp4", outputFile) ?: return "Ошибка сохранения"
+            cacheOut.inputStream().use { inp -> contentResolver.openOutputStream(destDoc.uri)?.use { out -> inp.copyTo(out) } }
             return "Видеомонтаж выполнен: $outputFile"
         } else {
             return "Ошибка FFmpeg: ${session.failStackTrace}"
         }
     }
 
-    fun installLatestApk(): String {
+    private fun installLatestApk(): String {
         val downloadsDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
         val apk = downloadsDir.listFiles()?.filter { it.name.endsWith(".apk") && !it.name.contains("self_update") && !it.name.contains("update.apk") }?.maxByOrNull { it.lastModified() }
             ?: cacheDir.listFiles()?.filter { it.name.endsWith(".apk") && !it.name.contains("self_update") && !it.name.contains("update.apk") }?.maxByOrNull { it.lastModified() }
             ?: lastDownloadedApk?.takeIf { !it.name.contains("self_update") && !it.name.contains("update.apk") }
 
         if (apk != null && apk.exists()) {
-            android.os.Handler(android.os.Looper.getMainLooper()).post { promptApkInstall(apk, "Установка приложения ${apk.name}") }
+            runOnUiThread { promptApkInstall(apk, "Установка приложения ${apk.name}") }
             return "Открываю установщик для внешнего приложения: ${apk.name}"
         }
         return "Скачанный APK-файл внешнего приложения не найден в папке Загрузки."
     }
 
-    fun buildExternalApk(repoName: String, filesJsonStr: String): String {
-        val ghToken = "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"
+    private fun buildExternalApk(repoName: String, filesJsonStr: String): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         
         try {
-            val owner = "amalexty"
+            val owner = getUserLogin(ghToken)
             val createRepoUrl = URL("https://$h/user/repos")
             val createConn = (createRepoUrl.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -3239,7 +3218,7 @@ class MainActivity : AppCompatActivity() {
             createConn.outputStream.use { it.write(repoBody.toString().toByteArray()) }
             
             if (createConn.responseCode != 201 && createConn.responseCode != 422) {
-                val err = createConn.errorStream?.bufferedReader()?.readText() ?: ""
+                val err = createConn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
                 return "Ошибка создания репозитория (HTTP ${createConn.responseCode}): $err"
             }
             
@@ -3251,18 +3230,19 @@ class MainActivity : AppCompatActivity() {
                 val content = filesObj.getString(path)
                 
                 val fileUrl = URL("https://$h/repos/$owner/$repoName/contents/$path")
-                var sha: String? = null
+                var sha = ""
                 
-                try {
-                    val getConn = (fileUrl.openConnection() as HttpURLConnection).apply {
-                        requestMethod = "GET"
-                        setRequestProperty("Authorization", "Bearer $ghToken")
-                        setRequestProperty("Accept", "application/vnd.github+json")
-                    }
-                    if (getConn.responseCode == 200) {
-                        sha = JSONObject(getConn.inputStream.bufferedReader().use { it.readText() }).optString("sha", null)
-                    }
-                } catch (_: Exception) {}
+                val getConn = (fileUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    setRequestProperty("Authorization", "Bearer $ghToken")
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                }
+                if (getConn.responseCode == 200) {
+                    try {
+                        val getResp = JSONObject(getConn.inputStream.bufferedReader().use { it.readText() })
+                        sha = getResp.optString("sha", "")
+                    } catch (_: Exception) {}
+                }
 
                 val putConn = (fileUrl.openConnection() as HttpURLConnection).apply {
                     requestMethod = "PUT"
@@ -3274,13 +3254,13 @@ class MainActivity : AppCompatActivity() {
                 val putBody = JSONObject()
                     .put("message", "Add or update $path")
                     .put("content", Base64.encodeToString(content.toByteArray(), Base64.NO_WRAP))
-                if (sha != null) {
+                if (sha.isNotEmpty()) {
                     putBody.put("sha", sha)
                 }
                 putConn.outputStream.use { it.write(putBody.toString().toByteArray()) }
                 
                 if (putConn.responseCode !in 200..299) {
-                    val err = putConn.errorStream?.bufferedReader()?.readText() ?: ""
+                    val err = putConn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
                     return "Ошибка загрузки файла $path (HTTP ${putConn.responseCode}): $err"
                 }
                 putConn.inputStream.close()
@@ -3315,17 +3295,17 @@ class MainActivity : AppCompatActivity() {
 
             val wfPath = ".github/workflows/build.yml"
             val wfUrl = URL("https://$h/repos/$owner/$repoName/contents/$wfPath")
-            var wfSha: String? = null
-            try {
-                val getWfConn = (wfUrl.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    setRequestProperty("Authorization", "Bearer $ghToken")
-                    setRequestProperty("Accept", "application/vnd.github+json")
-                }
-                if (getWfConn.responseCode == 200) {
-                    wfSha = JSONObject(getWfConn.inputStream.bufferedReader().use { it.readText() }).optString("sha", null)
-                }
-            } catch (_: Exception) {}
+            var wfSha = ""
+            val getWfConn = (wfUrl.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
+            if (getWfConn.responseCode == 200) {
+                try {
+                    wfSha = JSONObject(getWfConn.inputStream.bufferedReader().use { it.readText() }).optString("sha", "")
+                } catch (_: Exception) {}
+            }
 
             val putWf = (wfUrl.openConnection() as HttpURLConnection).apply {
                 requestMethod = "PUT"
@@ -3337,13 +3317,13 @@ class MainActivity : AppCompatActivity() {
             val wfBody = JSONObject()
                 .put("message", "Add workflow")
                 .put("content", Base64.encodeToString(workflowYml.toByteArray(), Base64.NO_WRAP))
-            if (wfSha != null) {
+            if (wfSha.isNotEmpty()) {
                 wfBody.put("sha", wfSha)
             }
             putWf.outputStream.use { it.write(wfBody.toString().toByteArray()) }
             
             if (putWf.responseCode !in 200..299) {
-                val err = putWf.errorStream?.bufferedReader()?.readText() ?: ""
+                val err = putWf.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
                 return "Ошибка загрузки workflow (HTTP ${putWf.responseCode}): $err"
             }
             putWf.inputStream.close()
@@ -3355,7 +3335,7 @@ class MainActivity : AppCompatActivity() {
                 Thread.sleep(20000)
                 attempts++
                 val progress = (attempts * 100 / 18).coerceAtMost(95)
-                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                runOnUiThread {
                     buildStatusMeter.setText("🟡 Сборка $repoName ($progress%)...")
                 }
                 try {
@@ -3398,7 +3378,7 @@ class MainActivity : AppCompatActivity() {
                                                 }
                                                 lastDownloadedApk = apkFile
                                                 
-                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                runOnUiThread {
                                                     buildStatusMeter.setText("🟢 Сборка $repoName успешна")
                                                     buildStatusMeter.setTextColor(0xFF34A853.toInt())
                                                     (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
@@ -3412,7 +3392,7 @@ class MainActivity : AppCompatActivity() {
                                     val errLog = getLatestBuildError(repoName)
                                     if (repairCount < 3) {
                                         repairCount++
-                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                        runOnUiThread {
                                             appendMessage("Система", "[Авторемонт $repoName ($repairCount/3): исправляю ошибку сборки...]\n$errLog", false, null, null)
                                         }
                                         // Запуск LLM для починки файлов в репозитории через read_repo_file / update_repo_file
@@ -3439,7 +3419,7 @@ class MainActivity : AppCompatActivity() {
                                             }
                                         } catch (_: Exception) {}
                                     } else {
-                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                        runOnUiThread {
                                             buildStatusMeter.setText("❌ Ошибка сборки $repoName")
                                             buildStatusMeter.setTextColor(0xFFFF453A.toInt())
                                         }
@@ -3458,7 +3438,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun getUserLogin(ghToken: String): String {
+    private fun getUserLogin(ghToken: String): String {
         try {
             val h = "api.github" + ".com"
             val conn = (URL("https://$h/user").openConnection() as HttpURLConnection).apply {
@@ -3472,4 +3452,25 @@ class MainActivity : AppCompatActivity() {
         return "amalexty"
     }
 
-    
+    private fun deleteRepo(repoName: String): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val h = "api.github" + ".com"
+        val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
+        try {
+            val urlStr = "https://$h/repos/$targetRepo"
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "DELETE"
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
+            if (conn.responseCode in 200..299 || conn.responseCode == 204) {
+                return "Репозиторий $targetRepo успешно удален."
+            } else {
+                val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                return "Ошибка удаления репозитория (HTTP ${conn.responseCode}): $err"
+            }
+        } catch (e: Exception) {
+            return "Ошибка deleteRepo: ${e.message}"
+        }
+    }
+}
