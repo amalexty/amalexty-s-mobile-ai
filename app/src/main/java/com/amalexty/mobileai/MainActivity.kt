@@ -1569,38 +1569,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         runOnUiThread {
-            val wrapper = appendMessage("Система", "📦 Доступно обновление: $title", false, null, null)
-            val bubble = (wrapper as? LinearLayout)?.getChildAt(0) as? LinearLayout
-            if (bubble != null) {
-                val btnInstall = Button(this).apply {
-                    setText("📦 Установить APK")
-                    setTextColor(0xFFFFFFFF.toInt())
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = 16f
-                        setColor(0xFF0A84FF.toInt())
-                    }
-                    setPadding(24, 12, 24, 12)
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                        setMargins(0, 12, 0, 0)
-                    }
-                    setOnClickListener {
-                        startActivity(installIntent)
-                    }
-                }
-                bubble.addView(btnInstall)
-            }
-        }
-
-        runOnUiThread {
-            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(title)
-                .setMessage("Сборка успешно завершена и скачана. Установить сейчас?")
-                .setPositiveButton("Установить") { _, _ ->
-                    startActivity(installIntent)
-                }
-                .setNegativeButton("Позже", null)
-                .show()
+            buildStatusMeter.setText("🟢 Обновление готово")
+            buildStatusMeter.setTextColor(0xFF34A853.toInt())
+            (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
+            startActivity(installIntent)
         }
     }
 
