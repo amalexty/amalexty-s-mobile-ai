@@ -3160,7 +3160,7 @@ class MainActivity : AppCompatActivity() {
         return JSONObject(responseText)
     }
 
-    private fun generateImage(prompt: String, filename: String, apiKey: String): String {
+    fun generateImage(prompt: String, filename: String, apiKey: String): String {
             val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
             val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
             val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
@@ -3174,7 +3174,7 @@ class MainActivity : AppCompatActivity() {
         }
         conn.outputStream.use { it.write(payload.toString().toByteArray()) }
         if (conn.responseCode !in 200..299) {
-            val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+            val err = conn.errorStream?.bufferedReader()?.bufferedReader()?.readText() ?: ""
             throw Exception("HTTP ${conn.responseCode}: $err")
         }
         val resp = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
@@ -3187,7 +3187,7 @@ class MainActivity : AppCompatActivity() {
         return "Картинка создана: $filename"
     
 
-    private fun runFfmpeg(cmd: String, inputFile: String, outputFile: String): String {
+    fun runFfmpeg(cmd: String, inputFile: String, outputFile: String): String {
             val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
             val srcFile = listOf(java.io.File(outDir, inputFile), java.io.File(cacheDir, inputFile)).firstOrNull { it.exists() } ?: return "Входной файл не найден"
             val cacheIn = java.io.File(cacheDir, "in_" + inputFile)
@@ -3208,7 +3208,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun installLatestApk(): String {
+    fun installLatestApk(): String {
         val downloadsDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
         val apk = downloadsDir.listFiles()?.filter { it.name.endsWith(".apk") && !it.name.contains("self_update") && !it.name.contains("update.apk") }?.maxByOrNull { it.lastModified() }
             ?: cacheDir.listFiles()?.filter { it.name.endsWith(".apk") && !it.name.contains("self_update") && !it.name.contains("update.apk") }?.maxByOrNull { it.lastModified() }
@@ -3221,7 +3221,7 @@ class MainActivity : AppCompatActivity() {
         return "Скачанный APK-файл внешнего приложения не найден в папке Загрузки."
     }
 
-    private fun buildExternalApk(repoName: String, filesJsonStr: String): String {
+    fun buildExternalApk(repoName: String, filesJsonStr: String): String {
         val ghToken = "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"
         val h = "api.github" + ".com"
         
@@ -3239,7 +3239,7 @@ class MainActivity : AppCompatActivity() {
             createConn.outputStream.use { it.write(repoBody.toString().toByteArray()) }
             
             if (createConn.responseCode != 201 && createConn.responseCode != 422) {
-                val err = createConn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                val err = createConn.errorStream?.bufferedReader()?.bufferedReader()?.readText() ?: ""
                 return "Ошибка создания репозитория (HTTP ${createConn.responseCode}): $err"
             }
             
@@ -3280,7 +3280,7 @@ class MainActivity : AppCompatActivity() {
                 putConn.outputStream.use { it.write(putBody.toString().toByteArray()) }
                 
                 if (putConn.responseCode !in 200..299) {
-                    val err = putConn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                    val err = putConn.errorStream?.bufferedReader()?.bufferedReader()?.readText() ?: ""
                     return "Ошибка загрузки файла $path (HTTP ${putConn.responseCode}): $err"
                 }
                 putConn.inputStream.close()
@@ -3343,7 +3343,7 @@ class MainActivity : AppCompatActivity() {
             putWf.outputStream.use { it.write(wfBody.toString().toByteArray()) }
             
             if (putWf.responseCode !in 200..299) {
-                val err = putWf.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                val err = putWf.errorStream?.bufferedReader()?.bufferedReader()?.readText() ?: ""
                 return "Ошибка загрузки workflow (HTTP ${putWf.responseCode}): $err"
             }
             putWf.inputStream.close()
