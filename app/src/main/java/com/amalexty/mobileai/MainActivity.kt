@@ -1424,7 +1424,7 @@ class MainActivity : AppCompatActivity() {
                         val fetchedList = mutableListOf<String>()
                         for (i in 0 until modelsArr.length()) {
                             val mObj = modelsArr.getJSONObject(i)
-                            val nameRaw = mObj.optString("name", "") // models/gemini-...
+                            val nameRaw = mObj.optString("name", "")
                             val name = if (nameRaw.startsWith("models/")) nameRaw.substring(7) else nameRaw
                             val methods = mObj.optJSONArray("supportedGenerationMethods")
                             var hasGenerateContent = false
@@ -1441,7 +1441,7 @@ class MainActivity : AppCompatActivity() {
                                 fetchedList.add(name)
                             }
                         }
-                        val finalModels = fetchedList.distinct().ifEmpty { availableModels }
+                        val finalModels = fetchedList.distinct().ifEmpty { listOf("gemini-3.5-flash-lite", "gemini-3.8-flash") }
                         prefs.edit().putString("cached_models_list", JSONArray(finalModels).toString()).apply()
                         withContext(Dispatchers.Main) {
                             Toast.makeText(this@MainActivity, "Успешно подтянуто моделей с сервера: ${finalModels.size}", Toast.LENGTH_LONG).show()
