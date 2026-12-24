@@ -3181,10 +3181,9 @@ class MainActivity : AppCompatActivity() {
         val session = FFmpegKit.execute(finalCmd)
         if (session.returnCode.isValueSuccess) {
             if (!cacheOut.exists()) return "Файл не создан"
-            val docDir = folderUri?.let { androidx.documentfile.provider.DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
-        docDir.findFile(outputFile)?.delete()
-            val destDoc = docDir.createFile("video/mp4", outputFile) ?: return "Ошибка сохранения"
-            cacheOut.inputStream().use { inp -> contentResolver.openOutputStream(destDoc.uri)?.use { out -> inp.copyTo(out) } }
+            val outDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+            val destFile = java.io.File(outDir, outputFile)
+            cacheOut.copyTo(destFile, overwrite = true)
             return "Видеомонтаж выполнен: $outputFile"
         } else {
             return "Ошибка FFmpeg: ${session.failStackTrace}"
