@@ -2424,6 +2424,10 @@ class MainActivity : AppCompatActivity() {
                                     "forget_memory" -> forgetMemory(args.getString("keyword"))
                                     "download_image_from_web" -> downloadImageFromWeb(args.getString("query_or_url"), args.getString("filename"))
                                     "install_latest_apk" -> installLatestApk()
+                                    "rollback_last_update" -> {
+                                        runOnUiThread { rollbackLastUpdate() }
+                                        "Открыто диалоговое окно отката обновления."
+                                    }
                                     else -> "Инструмент недоступен"
                                 }
                                 textResult += "Вызов $fn -> $toolRes\n"
@@ -2655,6 +2659,10 @@ class MainActivity : AppCompatActivity() {
                                     }
                                     "download_image_from_web" -> downloadImageFromWeb(args.getString("query_or_url"), args.getString("filename"))
                                     "install_latest_apk" -> installLatestApk()
+                                    "rollback_last_update" -> {
+                                        runOnUiThread { rollbackLastUpdate() }
+                                        "Открыто диалоговое окно отката обновления."
+                                    }
                                     "run_ffmpeg" -> runFfmpeg(args.getString("cmd"), args.getString("input_file"), args.getString("output_file"))
                                     "build_external_apk" -> buildExternalApk(args.getString("repo_name"), args.getString("files_json"))
                                     "run_parallel_agents" -> {
