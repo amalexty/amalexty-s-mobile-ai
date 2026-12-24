@@ -1112,14 +1112,17 @@ class MainActivity : AppCompatActivity() {
 
         val btnStopAll = Button(this).apply {
             setText("⏹")
-            textSize = 16f
-            setTextColor(0xFFFFFFFF.toInt())
+            textSize = 15f
+            setTextColor(0xFFFF453A.toInt())
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 28f
-                setColor(0xFFFF453A.toInt())
+                cornerRadius = 24f
+                setColor(0xFF2D2F36.toInt())
+                setStroke(2, 0xFFFF453A.toInt())
             }
-            layoutParams = LinearLayout.LayoutParams(110, 110)
+            layoutParams = LinearLayout.LayoutParams(96, 96).apply {
+                setMargins(8, 0, 8, 0)
+            }
             setOnClickListener {
                 currentJob?.cancel()
                 currentJob = null
@@ -1146,14 +1149,14 @@ class MainActivity : AppCompatActivity() {
 
         btnSend = Button(this).apply {
             setText("➤")
-            textSize = 16f
+            textSize = 15f
             setTextColor(0xFFFFFFFF.toInt())
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 28f
+                cornerRadius = 24f
                 setColor(0xFF0A84FF.toInt())
             }
-            layoutParams = LinearLayout.LayoutParams(110, 110)
+            layoutParams = LinearLayout.LayoutParams(96, 96)
             setOnClickListener { 
                 val text = inputEdit.text.toString().trim()
                 if (text.isNotEmpty() || attachedFileUri != null) {
