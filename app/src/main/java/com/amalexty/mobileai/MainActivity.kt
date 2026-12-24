@@ -1408,7 +1408,7 @@ class MainActivity : AppCompatActivity() {
                         }
                         if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}")
                         val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-                        val modelsArr = json.optJSONArray("models") ?: throwException("Нет массива models")
+                        val modelsArr = json.optJSONArray("models") ?: throw Exception("Нет массива models")
                         val fetchedList = mutableListOf<String>()
                         for (i in 0 until modelsArr.length()) {
                             val mObj = modelsArr.getJSONObject(i)
