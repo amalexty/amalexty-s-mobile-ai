@@ -825,10 +825,15 @@ class MainActivity : AppCompatActivity() {
         }
         
         val topBar = LinearLayout(this).apply { 
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(28, 24, 28, 24)
+            orientation = LinearLayout.VERTICAL
+            setPadding(28, 20, 28, 20)
             setBackgroundColor(0xFF1F2024.toInt())
+        }
+
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         }
 
         val titleContainer = LinearLayout(this).apply {
@@ -847,124 +852,8 @@ class MainActivity : AppCompatActivity() {
         }
         updateStatus()
 
-        val chipsBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(0, 4, 0, 0)
-            }
-        }
-
-        trafficMeter = TextView(this).apply {
-            setText("⚡ Трафик: 0 КБ")
-            setTextColor(0xFF8AB4F8.toInt())
-            textSize = 11f
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f
-                setColor(0x338AB4F8.toInt())
-            }
-            setPadding(14, 6, 14, 6)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { showTrafficDialog() }
-        }
-
-        val ramMeter = TextView(this).apply {
-            setText("🧠 ОЗУ: расчет...")
-            setTextColor(0xFF81C995.toInt())
-            textSize = 11f
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f
-                setColor(0x3381C995.toInt())
-            }
-            setPadding(14, 6, 14, 6)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(0, 4, 0, 0)
-            }
-        }
-
-        // Обновление RAM
-        try {
-            val actManager = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-            val memInfo = android.app.ActivityManager.MemoryInfo()
-            actManager.getMemoryInfo(memInfo)
-            
-            val pids = intArrayOf(android.os.Process.myPid())
-            val mems = actManager.getProcessMemoryInfo(pids)
-            val myAppRssKb = if (mems.isNotEmpty()) mems[0].totalPss.toLong() else 0L
-            val myAppMb = myAppRssKb / 1024
-
-            val totalMb = memInfo.totalMem / (1024 * 1024)
-            val usedMb = (memInfo.totalMem - memInfo.availMem) / (1024 * 1024)
-            
-            ramMeter.setText("🧠 ОЗУ: я ($myAppMb МБ) / общая ($usedMb / $totalMb МБ)")
-        } catch (_: Exception) {}
-
-        val curModel = prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
-        val modelMeter = TextView(this).apply {
-            setText("🤖 $curModel")
-            setTextColor(0xFFD2E3FC.toInt())
-            textSize = 11f
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f
-                setColor(0x33A8C7FA.toInt())
-            }
-            setPadding(14, 6, 14, 6)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(10, 0, 0, 0)
-            }
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { showModelSelectionDialog(this) }
-        }
-
-        chipsBar.addView(trafficMeter)
-        chipsBar.addView(modelMeter)
-        updateTrafficDisplay()
-
-        val chipsBarRow2 = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(0, 4, 0, 0)
-            }
-        }
-        chipsBarRow2.addView(ramMeter)
-
-        buildStatusMeter = TextView(this).apply {
-            setText("🟢 Статус: Готов к работе")
-            setTextColor(0xFF34A853.toInt())
-            textSize = 11f
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f
-                setColor(0x3334A853.toInt())
-            }
-            setPadding(12, 4, 12, 4)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(0, 4, 0, 0)
-            }
-            isClickable = false
-            isFocusable = false
-        }
-
         titleContainer.addView(titleLabel)
         titleContainer.addView(statusLabel)
-        
-        val chipsScroll = HorizontalScrollView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(0, 4, 12, 0)
-            }
-            isHorizontalScrollBarEnabled = false
-        }
-        val innerChipsContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        innerChipsContainer.addView(chipsBar)
-        innerChipsContainer.addView(chipsBarRow2)
-        innerChipsContainer.addView(buildStatusMeter)
-        chipsScroll.addView(innerChipsContainer)
 
         val btnMenu = Button(this).apply {
             setText("⋮")
@@ -992,7 +881,7 @@ class MainActivity : AppCompatActivity() {
                 popup.menu.add("⏪ Откатить обновление")
                 popup.menu.add("🧹 Очистить кэш")
                 popup.menu.add(if (keepAlive) "🔋 Фоновый режим (WakeLock): ВКЛ" else "🔋 Фоновый режим (WakeLock): ВЫКЛ")
-                popup.menu.add("Ключи доступа")
+                popup.menu.add("Ключи доступа (OmniRoute)")
                 popup.menu.add("📜 Законы агента")
                 popup.menu.add("Обновить приложение")
                 popup.setOnMenuItemClickListener { item ->
@@ -1040,9 +929,108 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        titleContainer.addView(chipsScroll)
-        topBar.addView(titleContainer)
-        topBar.addView(btnMenu)
+        topRow.addView(titleContainer)
+        topRow.addView(btnMenu)
+        topBar.addView(topRow)
+
+        val chipsScroll = HorizontalScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, 10, 0, 0)
+            }
+            isHorizontalScrollBarEnabled = false
+        }
+
+        val chipsBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        trafficMeter = TextView(this).apply {
+            setText("⚡ Трафик: 0 КБ")
+            setTextColor(0xFF8AB4F8.toInt())
+            textSize = 11f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 12f
+                setColor(0x338AB4F8.toInt())
+            }
+            setPadding(14, 6, 14, 6)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showTrafficDialog() }
+        }
+
+        val ramMeter = TextView(this).apply {
+            setText("🧠 ОЗУ: расчет...")
+            setTextColor(0xFF81C995.toInt())
+            textSize = 11f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 12f
+                setColor(0x3381C995.toInt())
+            }
+            setPadding(14, 6, 14, 6)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(8, 0, 0, 0)
+            }
+        }
+
+        try {
+            val actManager = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val memInfo = android.app.ActivityManager.MemoryInfo()
+            actManager.getMemoryInfo(memInfo)
+            val pids = intArrayOf(android.os.Process.myPid())
+            val mems = actManager.getProcessMemoryInfo(pids)
+            val myAppRssKb = if (mems.isNotEmpty()) mems[0].totalPss.toLong() else 0L
+            val myAppMb = myAppRssKb / 1024
+            val totalMb = memInfo.totalMem / (1024 * 1024)
+            val usedMb = (memInfo.totalMem - memInfo.availMem) / (1024 * 1024)
+            ramMeter.setText("🧠 ОЗУ: $myAppMb / $usedMb МБ")
+        } catch (_: Exception) {}
+
+        val curModel = prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
+        val modelMeter = TextView(this).apply {
+            setText("🤖 $curModel")
+            setTextColor(0xFFD2E3FC.toInt())
+            textSize = 11f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 12f
+                setColor(0x33A8C7FA.toInt())
+            }
+            setPadding(14, 6, 14, 6)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(8, 0, 0, 0)
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showModelSelectionDialog(this) }
+        }
+
+        buildStatusMeter = TextView(this).apply {
+            setText("🟢 Статус: Готов")
+            setTextColor(0xFF34A853.toInt())
+            textSize = 11f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 12f
+                setColor(0x3334A853.toInt())
+            }
+            setPadding(14, 6, 14, 6)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(8, 0, 0, 0)
+            }
+        }
+
+        chipsBar.addView(trafficMeter)
+        chipsBar.addView(ramMeter)
+        chipsBar.addView(modelMeter)
+        chipsBar.addView(buildStatusMeter)
+        updateTrafficDisplay()
+
+        chipsScroll.addView(chipsBar)
+        topBar.addView(chipsScroll)
 
         messagesContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
