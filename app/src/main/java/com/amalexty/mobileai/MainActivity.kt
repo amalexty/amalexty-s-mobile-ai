@@ -3682,7 +3682,7 @@ class MainActivity : AppCompatActivity() {
                                 } catch (e: Exception) {
                                     lastEx = e
                                     val msg = e.message ?: ""
-                    val keyTag = "${key.take(9)}..."
+                    val keyTag = "team-key..."
                     val reason = when {
                         msg.contains("API_KEY_INVALID") || msg.contains("HTTP 400") -> "❌ Невалидный ключ или неверный формат (HTTP 400)"
                         msg.contains("HTTP 403") -> "⛔ Доступ запрещён / ключ заблокирован (HTTP 403)"
