@@ -920,7 +920,14 @@ class MainActivity : AppCompatActivity() {
                             true
                         }
                         title.contains("Ключи доступа") -> { showKeysDialog(); true }
-                        title.contains("Законы агента") -> { showConstitutionDialog(); true }
+                        title.contains("Законы агента") -> { 
+                            AlertDialog.Builder(this@MainActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                                .setTitle("📜 Законы агента")
+                                .setMessage(AGENT_CONSTITUTION)
+                                .setPositiveButton("Закрыть", null)
+                                .show()
+                            true 
+                        }
                         title.contains("Обновить приложение") -> { downloadAndInstallUpdate(); true }
                         else -> false
                     }
