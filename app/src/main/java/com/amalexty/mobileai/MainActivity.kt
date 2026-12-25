@@ -1433,6 +1433,8 @@ class MainActivity : AppCompatActivity() {
         root.addView(bottomBar)
         setContentView(root)
 
+        applyCurrentTheme()
+
         for (i in 0 until history.length()) {
             val item = history.optJSONObject(i) ?: continue
             val role = item.optString("role", "")
