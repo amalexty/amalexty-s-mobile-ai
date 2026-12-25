@@ -227,6 +227,167 @@ class MainActivity : AppCompatActivity() {
     private var liveStatusContainer: LinearLayout? = null
     private var liveStatusText: TextView? = null
 
+    // ThemeEngine & Personalization
+    data class ThemePreset(
+        val name: String,
+        val bg: Int,
+        val topBarBg: Int,
+        val accent: Int,
+        val userBubble: Int,
+        val aiBubble: Int,
+        val textColor: Int
+    )
+
+    private val themePresets = mapOf(
+        "Midnight Carbon" to ThemePreset("Midnight Carbon", 0xFF0E1117.toInt(), 0xFF161B22.toInt(), 0xFF3B82F6.toInt(), 0xFF1F2937.toInt(), 0xFF111827.toInt(), 0xFFF3F4F6.toInt()),
+        "AMOLED Pure Black" to ThemePreset("AMOLED Pure Black", 0xFF000000.toInt(), 0xFF0D1117.toInt(), 0xFF10B981.toInt(), 0xFF161B22.toInt(), 0xFF0A0F1D.toInt(), 0xFFFFFFFF.toInt()),
+        "Cyberpunk Neon" to ThemePreset("Cyberpunk Neon", 0xFF120D24.toInt(), 0xFF1A1333.toInt(), 0xFFA855F7.toInt(), 0xFF2D1B4E.toInt(), 0xFF1E1138.toInt(), 0xFFFCE7F3.toInt()),
+        "Forest Emerald" to ThemePreset("Forest Emerald", 0xFF0B1914.toInt(), 0xFF11221B.toInt(), 0xFF34D399.toInt(), 0xFF132E24.toInt(), 0xFF0E221B.toInt(), 0xFFECFDF5.toInt()),
+        "Sunset Amber" to ThemePreset("Sunset Amber", 0xFF18120E.toInt(), 0xFF241A14.toInt(), 0xFFF59E0B.toInt(), 0xFF332219.toInt(), 0xFF211712.toInt(), 0xFFFEF3C7.toInt()),
+        "Light Frost" to ThemePreset("Light Frost", 0xFFF3F4F6.toInt(), 0xFFE5E7EB.toInt(), 0xFF2563EB.toInt(), 0xFFDBEAFE.toInt(), 0xFFFFFFFF.toInt(), 0xFF111827.toInt())
+    )
+
+    private fun applyCurrentTheme() {
+        try {
+            val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+            val presetName = prefs.getString("theme_preset", "Midnight Carbon") ?: "Midnight Carbon"
+            val preset = themePresets[presetName] ?: themePresets["Midnight Carbon"]!!
+            
+            val accentColor = prefs.getInt("theme_accent", preset.accent)
+            val bgCol = prefs.getInt("theme_bg", preset.bg)
+            val topCol = prefs.getInt("theme_top", preset.topBarBg)
+            
+            // Находим корневые элементы
+            val root = messagesContainer.parent?.parent as? LinearLayout ?: return
+            root.setBackgroundColor(bgCol)
+            
+            // Шапка
+            val topBar = root.getChildAt(0) as? LinearLayout
+            topBar?.setBackgroundColor(topCol)
+            
+            // Скролл ленты чата
+            scrollView.setBackgroundColor(bgCol)
+            
+            // Панель ввода
+            val bottomBar = root.getChildAt(root.childCount - 1) as? LinearLayout
+            bottomBar?.setBackgroundColor(topCol)
+            
+            // Кнопка отправки
+            btnSend.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 24f
+                setColor(accentColor)
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun showPersonalizationDialog() {
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(36, 24, 36, 24)
+            setBackgroundColor(0xFF1B1B1D.toInt())
+        }
+
+        val scroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1200)
+            addView(box)
+        }
+
+        val tvTitleTheme = TextView(this).apply {
+            setText("🎨 Пресеты тем оформления:")
+            setTextColor(0xFF8AB4F8.toInt())
+            textSize = 15f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0, 0, 0, 10)
+        }
+        box.addView(tvTitleTheme)
+
+        val presetSpinner = Spinner(this).apply {
+            val names = themePresets.keys.toList()
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, names)
+            val currentPreset = prefs.getString("theme_preset", "Midnight Carbon") ?: "Midnight Carbon"
+            val idx = names.indexOf(currentPreset)
+            if (idx >= 0) setSelection(idx)
+        }
+        box.addView(presetSpinner)
+
+        val tvAgentName = TextView(this).apply {
+            setText("🤖 Имя ИИ-ассистента:")
+            setTextColor(0xFF8AB4F8.toInt())
+            textSize = 15f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0, 20, 0, 10)
+        }
+        box.addView(tvAgentName)
+
+        val edAgentName = EditText(this).apply {
+            setText(prefs.getString("ai_assistant_name", "Джарвис"))
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF888888.toInt())
+        }
+        box.addView(edAgentName)
+
+        val tvPersona = TextView(this).apply {
+            setText("🧠 Характер / Стиль общения ИИ:")
+            setTextColor(0xFF8AB4F8.toInt())
+            textSize = 15f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0, 20, 0, 10)
+        }
+        box.addView(tvPersona)
+
+        val personaSpinner = Spinner(this).apply {
+            val personas = listOf(
+                "Строгий инженер (коротко и по делу)",
+                "Дружелюбный напарник",
+                "Подробный наставник с примерами",
+                "Кастомный промпт"
+            )
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, personas)
+            val currentPersona = prefs.getString("ai_persona_preset", personas[0])
+            val idx = personas.indexOf(currentPersona)
+            if (idx >= 0) setSelection(idx)
+        }
+        box.addView(personaSpinner)
+
+        val edCustomPrompt = EditText(this).apply {
+            setText(prefs.getString("ai_custom_system_prompt", ""))
+            hint = "Свой кастомный системный промпт..."
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF888888.toInt())
+            minLines = 3
+        }
+        box.addView(edCustomPrompt)
+
+        val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("🎨 Персонализация и стиль")
+            .setView(scroll)
+            .setPositiveButton("Применить") { _, _ ->
+                val selectedPreset = presetSpinner.selectedItem.toString()
+                val presetObj = themePresets[selectedPreset] ?: themePresets["Midnight Carbon"]!!
+                
+                prefs.edit()
+                    .putString("theme_preset", selectedPreset)
+                    .putInt("theme_bg", presetObj.bg)
+                    .putInt("theme_top", presetObj.topBarBg)
+                    .putInt("theme_accent", presetObj.accent)
+                    .putString("ai_assistant_name", edAgentName.text.toString().trim())
+                    .putString("ai_persona_preset", personaSpinner.selectedItem.toString())
+                    .putString("ai_custom_system_prompt", edCustomPrompt.text.toString().trim())
+                    .apply()
+
+                applyCurrentTheme()
+                Toast.makeText(this, "Стиль и личность успешно применены!", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Отмена", null)
+            .create()
+
+        dialog.show()
+    }
+
+    private var liveStatusContainer: LinearLayout? = null
+
     private fun smartCleanCache(manual: Boolean = false) {
         scope.launch(Dispatchers.IO) {
             try {
