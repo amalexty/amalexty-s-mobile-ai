@@ -1143,53 +1143,56 @@ class MainActivity : AppCompatActivity() {
 
         val btnAttach = Button(this).apply {
             setText("📎")
-            textSize = 20f
-            setTextColor(0xFFF1F3F4.toInt())
+            textSize = 16f
+            setTextColor(0xFFE5E7EB.toInt())
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 24f
-                setColor(0xFF2D2F36.toInt())
+                cornerRadius = 21f
+                setColor(0xFF252A34.toInt())
+                setStroke(1, 0xFF3B4252.toInt())
             }
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 0)
-            layoutParams = LinearLayout.LayoutParams(110, 110)
+            layoutParams = LinearLayout.LayoutParams(84, 84).apply {
+                setMargins(0, 0, 8, 0)
+            }
             setOnClickListener { pickFileLauncher.launch("*/*") }
         }
 
         val inputBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 28f
-            setColor(0xFF1B1C20.toInt())
-            setStroke(2, 0xFF2E3038.toInt())
+            cornerRadius = 22f
+            setColor(0xFF1B1F27.toInt())
+            setStroke(1, 0xFF323946.toInt())
         }
         
         inputEdit = EditText(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, 110, 1.0f).apply {
-                setMargins(12, 0, 12, 0)
+            layoutParams = LinearLayout.LayoutParams(0, 88, 1.0f).apply {
+                setMargins(4, 0, 8, 0)
             }
             hint = "Спросите агента..."
-            setHintTextColor(0xFF9AA0A6.toInt())
+            setHintTextColor(0xFF7A818F.toInt())
             setTextColor(0xFFF1F3F4.toInt())
             background = inputBg
             setPadding(28, 0, 28, 0)
-            textSize = 15.5f
+            textSize = 15f
             isFocusable = true
             isFocusableInTouchMode = true
             gravity = Gravity.CENTER_VERTICAL
         }
 
         val btnStopAll = Button(this).apply {
-            setText("⏹")
-            textSize = 15f
-            setTextColor(0xFFFF453A.toInt())
+            setText("■")
+            textSize = 14f
+            setTextColor(0xFFFFFFFF.toInt())
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 24f
-                setColor(0xFF2D2F36.toInt())
-                setStroke(2, 0xFFFF453A.toInt())
+                cornerRadius = 22f
+                colors = intArrayOf(0xFFEF4444.toInt(), 0xFFB91C1C.toInt())
+                orientation = GradientDrawable.Orientation.TOP_BOTTOM
             }
-            layoutParams = LinearLayout.LayoutParams(96, 96).apply {
-                setMargins(8, 0, 8, 0)
+            layoutParams = LinearLayout.LayoutParams(88, 88).apply {
+                setMargins(4, 0, 4, 0)
             }
             setOnClickListener {
                 currentJob?.cancel()
@@ -1216,15 +1219,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnSend = Button(this).apply {
-            setText("➤")
-            textSize = 15f
+            setText("➔")
+            textSize = 16f
             setTextColor(0xFFFFFFFF.toInt())
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 24f
-                setColor(0xFF0A84FF.toInt())
+                cornerRadius = 22f
+                colors = intArrayOf(0xFF3B82F6.toInt(), 0xFF1D4ED8.toInt())
+                orientation = GradientDrawable.Orientation.TOP_BOTTOM
             }
-            layoutParams = LinearLayout.LayoutParams(96, 96)
+            elevation = 6f
+            layoutParams = LinearLayout.LayoutParams(88, 88).apply {
+                setMargins(4, 0, 0, 0)
+            }
             setOnClickListener { 
                 val text = inputEdit.text.toString().trim()
                 if (text.isNotEmpty() || attachedFileUri != null) {
