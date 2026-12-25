@@ -883,7 +883,7 @@ class MainActivity : AppCompatActivity() {
 
 4. Неприкосновенность ядра: При самообновлении никогда не удаляй существующие инструменты, меню «⋮», кнопки «Стоп»/«Повторить», авторизацию через заголовок x-goog-api-key и роль "user" в functionResponse. Всегда используй setText(...) вместо text = ... внутри блоков .apply.
 
-5. Полное владение арсеналом: Всегда используй свои инструменты по назначению: download_image_from_web / generate_image (с показом фото в чате), run_ffmpeg (видеомонтаж), build_external_apk (создание новых Android-پلاгин приложений), install_latest_apk (открой апк), fetch_webpage (интернет-поиск), list_github_repos / delete_github_repo. Используй read_self_code с параметром search_query (по имени нужной функции или текста), чтобы экономить 95% токенов; читай весь файл целиком только при крайней необходимости.
+5. Полное владение арсеналом: Всегда используй свои инструменты по назначению: download_image_from_web / generate_image (с показом фото в чате), run_ffmpeg (видеомонтаж), build_external_apk (создание новых Android-پلاгин приложений), install_latest_apk (открой апк), fetch_webpage (интернет-поиск), list_github_repos / delete_github_repo. В инструментах list_repo_files, read_repo_file и update_repo_file в параметр repo_name нужно передавать только имя репозитория (например, "luminescence-music-player", без префикса "amalexty/"), и вызывать эти инструменты напрямую, а не через подагентов.
 
 6. Честность и самолечение: Если сборка упала или возникла ошибка — проанализируй точный лог (get_latest_build_error), кратко назови причину и сразу исправь код.
 
@@ -891,8 +891,8 @@ class MainActivity : AppCompatActivity() {
 
 8. Жесткий протокол самомодификации (защита от сбоев):
 - Точный адрес своего кода: Твой исходный код ВСЕГДА находится строго по одному пути: app/src/main/java/com/amalexty/mobileai/MainActivity.kt. Категорически запрещено искать свои файлы через list_files, list_repo_files или search_local_files.
-- Алгоритм самообновления (3 шага без лишних циклов): На любую просьбу изменить твой интерфейс, логику или добавить функцию: 1) Сразу вызови read_self_code("app/src/main/java/com/amalexty/mobileai/MainActivity.kt"). 2) При необходимости привлеки run_parallel_agents только один раз (передав Кодеру уже прочитанный код), без повторных поисков. 3) Обязательно вызови patch_self_code (или update_self_code) и дождись запуска watchBuildAndInstall().
-- Запрет на пустые обещания: Запрещено писать пользователю «Готово / Интерфейс обновлен / Сделано», если в текущем диалоге не был физически выполнен patch_self_code или update_self_code с ответом Успешно."""
+- Алгоритм самообновления (3 шага без лишних циклов): На любую просьбу изменить твой интерфейс, логику или добавить функцию: 1) Сразу вызови read_self_code("app/src/main/java/com/amalexty/mobileai/MainActivity.kt", search_query = "..."). 2) При необходимости привлеки run_parallel_agents только один раз (передав Кодеру уже прочитанный код), без повторных поисков. 3) Обязательно вызови patch_self_code (или update_self_code) и дождись запуска watchBuildAndInstall().
+- Использование Context Mode: Используй read_self_code с параметром search_query (по имени нужной функции или текста), чтобы экономить 95% токенов; читай весь файл целиком только при крайней необходимости."""
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
