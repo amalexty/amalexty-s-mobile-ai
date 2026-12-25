@@ -966,13 +966,7 @@ class MainActivity : AppCompatActivity() {
         val scrollToBottomBtn = Button(this).apply {
             setText("⌄")
             textSize = 20f
-            setTextColor(0xFFFFFFFF.toInt())
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 30f
-                setColor(0xFF242936.toInt())
-                setStroke(2, 0xFF383F52.toInt())
-            }
+            applyModernButton(this, "neutral")
             layoutParams = FrameLayout.LayoutParams(126, 126).apply {
                 gravity = Gravity.BOTTOM or Gravity.END
                 setMargins(0, 0, 24, 24)
