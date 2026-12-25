@@ -64,6 +64,41 @@ class MainActivity : AppCompatActivity() {
 
         companion object {
             private var instance: AgentKeepAliveService? = null
+            val appAgentScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            private var wakeLock: android.os.PowerManager.WakeLock? = null
+            private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
+
+            fun acquireLocks(context: Context) {
+                try {
+                    val prefs = context.getSharedPreferences("prefs", Context.MODE_PRIVATE)
+                    val keepAlive = prefs.getBoolean("keep_alive_background", true)
+                    if (!keepAlive) return
+
+                    if (wakeLock == null) {
+                        val pm = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                        wakeLock = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "MobileAI::AppAgentScopeWakeLock")
+                    }
+                    if (wakeLock?.isHeld == false) {
+                        wakeLock?.acquire(30 * 60 * 1000L)
+                    }
+
+                    if (wifiLock == null) {
+                        val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+                        wifiLock = wm.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "MobileAI::AppAgentScopeWifiLock")
+                    }
+                    if (wifiLock?.isHeld == false) {
+                        wifiLock?.acquire()
+                    }
+                } catch (_: Exception) {}
+            }
+
+            fun releaseLocks() {
+                try {
+                    if (wakeLock?.isHeld == true) wakeLock?.release()
+                    if (wifiLock?.isHeld == true) wifiLock?.release()
+                } catch (_: Exception) {}
+            }
+
             fun updateNotification(context: Context, title: String, text: String, progress: Int = -1, max: Int = 100, indeterminate: Boolean = true) {
                 try {
                     val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -97,9 +132,11 @@ class MainActivity : AppCompatActivity() {
         override fun onCreate() {
             super.onCreate()
             instance = this
+            acquireLocks(this)
         }
 
         override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+            acquireLocks(this)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val channel = NotificationChannel(
                     "agent_bg",
@@ -114,7 +151,7 @@ class MainActivity : AppCompatActivity() {
             val notification = NotificationCompat.Builder(this, "agent_bg")
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle("Mobile AI")
-                .setContentText("Mobile AI работает в фоне...")
+                .setContentText("Mobile AI работает в фоне с AppAgentScope...")
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setProgress(0, 0, true)
                 .build()
@@ -127,6 +164,7 @@ class MainActivity : AppCompatActivity() {
         }
         override fun onDestroy() {
             instance = null
+            releaseLocks()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 stopForeground(STOP_FOREGROUND_REMOVE)
             } else {
