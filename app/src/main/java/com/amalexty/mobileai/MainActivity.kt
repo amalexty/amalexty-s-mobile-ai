@@ -3775,6 +3775,48 @@ class MainActivity : AppCompatActivity() {
         throw lastErr ?: Exception("Исчерпаны все ключи и резервные модели Gemini.")
     }
 
+    private fun pruneToolOutputs(rawHistory: JSONArray): JSONArray {
+        val pruned = JSONArray()
+        for (i in 0 until rawHistory.length()) {
+            val item = rawHistory.getJSONObject(i)
+            val role = item.optString("role", "")
+            val parts = item.optJSONArray("parts") ?: JSONArray()
+            val newParts = JSONArray()
+
+            var isToolResp = false
+            for (j in 0 until parts.length()) {
+                val p = parts.getJSONObject(j)
+                if (p.has("functionResponse")) {
+                    isToolResp = true
+                    val fr = p.getJSONObject("functionResponse")
+                    val respObj = fr.optJSONObject("response")
+                    if (respObj != null) {
+                        val resultStr = respObj.optString("result", "")
+                        if (resultStr.length > 600) {
+                            // Проверяем, был ли после этого ответа модели хотя бы один финальный текст или новый шаг
+                            // Для безопасности сжимаем все functionResponse длиннее 600 символов, если это не последние 2 сообщения
+                            if (i < rawHistory.length() - 3) {
+                                val prunedResp = JSONObject().put("result", "[Context Mode: вывод инструмента сжат — ${resultStr.length} симв. обработано]")
+                                val prunedFr = JSONObject().put("name", fr.optString("name")).put("response", prunedResp)
+                                newParts.put(JSONObject().put("functionResponse", prunedFr))
+                            } else {
+                                newParts.put(p)
+                            }
+                        } else {
+                            newParts.put(p)
+                        }
+                    } else {
+                        newParts.put(p)
+                    }
+                } else {
+                    newParts.put(p)
+                }
+            }
+            pruned.put(JSONObject().put("role", role).put("parts", newParts))
+        }
+        return pruned
+    }
+
     private fun callGeminiFull(apiKey: String, overrideModel: String? = null): JSONObject {
         val decls = JSONArray()
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
