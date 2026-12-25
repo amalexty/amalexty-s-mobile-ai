@@ -1927,8 +1927,12 @@ class MainActivity : AppCompatActivity() {
         return sb.toString()
     }
 
+    private fun watch_github_build(): String {
+        watchBuildAndInstall()
+        return "Запущено отслеживание последней сборки на GitHub с живым прогрессом (watchBuildAndInstall)."
+    }
+
     private fun patchSelfCode(path: String, oldSnippet: String, newSnippet: String, commitMsg: String): String {
-        // Проверка баланса фигурных скобок
         val currentCode = readSelfCode(path)
         if (currentCode.startsWith("Ошибка")) return currentCode
         if (!currentCode.contains(oldSnippet)) {
