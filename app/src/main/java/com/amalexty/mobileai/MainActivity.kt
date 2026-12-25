@@ -2731,6 +2731,95 @@ class MainActivity : AppCompatActivity() {
     private var lastErrorSignature = ""
     private var sameErrorAttempts = 0
 
+    private fun smartAutoRepair(errLog: String) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+                val apiKey = prefs.getString("api_key", "") ?: ""
+                if (apiKey.isEmpty()) return@launch
+
+                val code = readSelfCode("app/src/main/java/com/amalexty/mobileai/MainActivity.kt")
+                val repairPrompt = "Исправь ошибку компиляции в исходном коде MainActivity.kt приложения:\nОшибка:\n$errLog\n\nКод:\n$code\n\nВызови patch_self_code с исправленным фрагментом кода."
+                
+                val subHistory = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", repairPrompt))))
+                val res = callGeminiDirect(apiKey, subHistory, getFullConstitutionWithMemory())
+                val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
+                val rParts = candidate.getJSONArray("parts")
+                for (i in 0 until rParts.length()) {
+                    val part = rParts.getJSONObject(i)
+                    if (part.has("functionCall")) {
+                        val fc = part.getJSONObject("functionCall")
+                        if (fc.getString("name") == "patch_self_code" || fc.getString("name") == "update_self_code") {
+                            val args = fc.getJSONObject("args")
+                            if (fc.getString("name") == "patch_self_code") {
+                                patchSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("old_snippet"), args.getString("new_snippet"), args.getString("commit_msg"))
+                            } else {
+                                updateSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("content"), args.getString("commit_msg"))
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun validateKotlinBeforePush(code: String): String? {
+        if (!code.contains("patchSelfCode") && !code.contains("patch_self_code")) {
+            // Допускаем наличие или отсутствие в зависимости от вызова, но критические функции проверяем
+        }
+        val openCount = code.count { it == '{' }
+        val closeCount = code.count { it == '}' }
+        if (openCount != closeCount) {
+            return "Ошибка валидации перед пушем: нарушен баланс фигурных скобок ({: $openCount, }: $closeCount)"
+        }
+        val openParen = code.count { it == '(' }
+        val closeParen = code.count { it == ')' }
+        if (openParen != closeParen) {
+            return "Ошибка валидации перед пушем: нарушен баланс круглых скобок ((: $openParen, ): $closeParen)"
+        }
+        return null
+    }
+
+    private fun watch_github_build() {
+        watchBuildAndInstall()
+    }
+
+    private fun applyModernButton(btn: Button, styleType: String) {
+        val gd = GradientDrawable()
+        gd.shape = GradientDrawable.RECTANGLE
+        gd.cornerRadius = 24f
+        when (styleType) {
+            "send" -> {
+                gd.colors = intArrayOf(0xFF3B82F6.toInt(), 0xFF1D4ED8.toInt())
+                gd.orientation = GradientDrawable.Orientation.TOP_BOTTOM
+                btn.setTextColor(0xFFFFFFFF.toInt())
+            }
+            "stop" -> {
+                gd.colors = intArrayOf(0xFFF87171.toInt(), 0xFFDC2626.toInt())
+                gd.orientation = GradientDrawable.Orientation.TOP_BOTTOM
+                btn.setTextColor(0xFFFFFFFF.toInt())
+            }
+            "neutral" -> {
+                gd.setColor(0xFF222630.toInt())
+                gd.setStroke(1, 0xFF374151.toInt())
+                btn.setTextColor(0xFFE5E7EB.toInt())
+            }
+            "danger" -> {
+                gd.setColor(0xFF3D2322.toInt())
+                gd.setStroke(1, 0xFFFF453A.toInt())
+                btn.setTextColor(0xFFFF453A.toInt())
+            }
+            else -> {
+                gd.setColor(0xFF2D2F36.toInt())
+                btn.setTextColor(0xFFF1F3F4.toInt())
+            }
+        }
+        btn.background = gd
+        btn.elevation = 4f
+        btn.isClickable = true
+        btn.isFocusable = true
+    }
+
     private fun watchBuildAndInstall() {
         val keepAliveIntent = Intent(this, AgentKeepAliveService::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
