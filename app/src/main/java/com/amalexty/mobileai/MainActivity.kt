@@ -3903,6 +3903,12 @@ class MainActivity : AppCompatActivity() {
         val responseBytes = stream.readBytes()
         addAiTraffic(responseBytes.size.toLong())
         val responseText = String(responseBytes)
+        if ((conn.responseCode == 503 || conn.responseCode == 404) && modelName != "gemini-2.5-flash") {
+            return callGeminiFull(apiKey, history, useSearch, "gemini-2.5-flash")
+        }
+        if ((conn.responseCode == 503 || conn.responseCode == 404) && modelName != "gemini-2.5-flash") {
+            return callGeminiCustom(apiKey, customHistory, customSystemInstruction, useSearch, "gemini-2.5-flash")
+        }
         if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $responseText")
         return JSONObject(responseText)
     }
