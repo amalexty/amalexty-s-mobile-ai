@@ -1124,17 +1124,17 @@ class MainActivity : AppCompatActivity() {
 
         val btnAttach = Button(this).apply {
             setText("📎")
-            textSize = 16f
+            textSize = 18f
             setTextColor(0xFFE5E7EB.toInt())
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 21f
+                cornerRadius = 24f
                 setColor(0xFF252A34.toInt())
                 setStroke(1, 0xFF3B4252.toInt())
             }
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 0)
-            layoutParams = LinearLayout.LayoutParams(84, 84).apply {
+            layoutParams = LinearLayout.LayoutParams(96, 96).apply {
                 setMargins(0, 0, 8, 0)
             }
             setOnClickListener { pickFileLauncher.launch("*/*") }
@@ -1142,13 +1142,13 @@ class MainActivity : AppCompatActivity() {
 
         val inputBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 22f
+            cornerRadius = 24f
             setColor(0xFF1B1F27.toInt())
             setStroke(1, 0xFF323946.toInt())
         }
         
         inputEdit = EditText(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, 88, 1.0f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, 96, 1.0f).apply {
                 setMargins(4, 0, 8, 0)
             }
             hint = "Спросите агента..."
@@ -1168,13 +1168,14 @@ class MainActivity : AppCompatActivity() {
             setTextColor(0xFFFFFFFF.toInt())
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 22f
+                cornerRadius = 24f
                 colors = intArrayOf(0xFFEF4444.toInt(), 0xFFB91C1C.toInt())
                 orientation = GradientDrawable.Orientation.TOP_BOTTOM
             }
-            layoutParams = LinearLayout.LayoutParams(88, 88).apply {
+            layoutParams = LinearLayout.LayoutParams(96, 96).apply {
                 setMargins(4, 0, 4, 0)
             }
+            visibility = View.GONE
             setOnClickListener {
                 currentJob?.cancel()
                 currentJob = null
@@ -1185,6 +1186,7 @@ class MainActivity : AppCompatActivity() {
                 updateStatus()
                 hideThinkingBubble()
                 cleanupHistoryOnError()
+                visibility = View.GONE
                 val lastMsg = if (messagesContainer.childCount > 0) {
                     (messagesContainer.getChildAt(messagesContainer.childCount - 1) as? LinearLayout)?.let { wrapper ->
                         (wrapper.getChildAt(0) as? LinearLayout)?.let { bubble ->
@@ -1205,18 +1207,19 @@ class MainActivity : AppCompatActivity() {
             setTextColor(0xFFFFFFFF.toInt())
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 22f
+                cornerRadius = 24f
                 colors = intArrayOf(0xFF3B82F6.toInt(), 0xFF1D4ED8.toInt())
                 orientation = GradientDrawable.Orientation.TOP_BOTTOM
             }
             elevation = 6f
-            layoutParams = LinearLayout.LayoutParams(88, 88).apply {
+            layoutParams = LinearLayout.LayoutParams(96, 96).apply {
                 setMargins(4, 0, 0, 0)
             }
             setOnClickListener { 
                 val text = inputEdit.text.toString().trim()
                 if (text.isNotEmpty() || attachedFileUri != null) {
                     addTaskToQueue(text)
+                    btnStopAll.visibility = View.VISIBLE
                     sendMessage(text, attachedFileUri, attachedMimeType)
                 }
             } 
