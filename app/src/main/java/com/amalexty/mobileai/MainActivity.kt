@@ -1927,26 +1927,71 @@ class MainActivity : AppCompatActivity() {
         return sb.toString()
     }
 
-    private fun watch_github_build(): String {
-        watchBuildAndInstall()
-        return "Запущено отслеживание последней сборки на GitHub с живым прогрессом (watchBuildAndInstall)."
+    // Единые хелперы дизайна кнопок и чипов
+    private fun applyModernButton(btn: Button, type: String) {
+        val gd = GradientDrawable()
+        gd.shape = GradientDrawable.RECTANGLE
+        gd.cornerRadius = 28f
+        when (type) {
+            "send" -> {
+                gd.orientation = GradientDrawable.Orientation.LEFT_RIGHT
+                gd.colors = intArrayOf(0xFF3B82F6.toInt(), 0xFF1D4ED8.toInt())
+                btn.setTextColor(0xFFFFFFFF.toInt())
+            }
+            "stop" -> {
+                gd.orientation = GradientDrawable.Orientation.LEFT_RIGHT
+                gd.colors = intArrayOf(0xFFF87171.toInt(), 0xFFDC2626.toInt())
+                btn.setTextColor(0xFFFFFFFF.toInt())
+            }
+            "attachment" -> {
+                gd.setColor(0xFF262932.toInt())
+                gd.setStroke(2, 0xFF374151.toInt())
+                btn.setTextColor(0xFFE5E7EB.toInt())
+            }
+            "menu" -> {
+                gd.setColor(0xFF262932.toInt())
+                gd.setStroke(2, 0xFF374151.toInt())
+                btn.setTextColor(0xFFF1F3F4.toInt())
+            }
+            "primary" -> {
+                gd.orientation = GradientDrawable.Orientation.LEFT_RIGHT
+                gd.colors = intArrayOf(0xFF3B82F6.toInt(), 0xFF1D4ED8.toInt())
+                btn.setTextColor(0xFFFFFFFF.toInt())
+                gd.cornerRadius = 24f
+            }
+            "neutral" -> {
+                gd.setColor(0xFF222630.toInt())
+                gd.setStroke(2, 0xFF374151.toInt())
+                btn.setTextColor(0xFFE5E7EB.toInt())
+                gd.cornerRadius = 24f
+            }
+            "danger" -> {
+                gd.setColor(0xFF3D2322.toInt())
+                gd.setStroke(2, 0xFFFF453A.toInt())
+                btn.setTextColor(0xFFFF453A.toInt())
+                gd.cornerRadius = 20f
+            }
+            else -> {
+                gd.setColor(0xFF222630.toInt())
+                btn.setTextColor(0xFFFFFFFF.toInt())
+                gd.cornerRadius = 24f
+            }
+        }
+        btn.background = gd
+        btn.isClickable = true
+        btn.isFocusable = true
     }
 
-    private fun patchSelfCode(path: String, oldSnippet: String, newSnippet: String, commitMsg: String): String {
-        val currentCode = readSelfCode(path)
-        if (currentCode.startsWith("Ошибка")) return currentCode
-        if (!currentCode.contains(oldSnippet)) {
-            return "Ошибка patch_self_code: старый фрагмент (old_snippet) не найден в файле $path"
+    private fun applyChipStyle(tv: TextView, colorHex: Int, bgAlphaHex: Int) {
+        tv.setTextColor(colorHex)
+        tv.textSize = 11.5f
+        tv.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 24f
+            setColor(bgAlphaHex)
+            setStroke(2, colorHex and 0x55FFFFFF.toInt())
         }
-        val patchedCode = currentCode.replace(oldSnippet, newSnippet)
-        val openCount = patchedCode.count { it == '{' }
-        val closeCount = patchedCode.count { it == '}' }
-        if (openCount != closeCount) {
-            return "Нарушен баланс фигурных скобок, отмена отправки"
-        }
-        val res = updateSelfCode(path, patchedCode, commitMsg)
-        watchBuildAndInstall()
-        return res
+        tv.setPadding(20, 10, 20, 10)
     }
 
     private fun listRepoFiles(repoName: String, path: String): String {
