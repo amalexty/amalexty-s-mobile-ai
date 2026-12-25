@@ -10,7 +10,6 @@ class TaskSchedulerEngine(context: Context, params: WorkerParameters) : Worker(c
         val prompt = inputData.getString("prompt") ?: ""
         
         try {
-            // Выполняем фоновую задачу через системное уведомление / логику
             val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                 val channel = android.app.NotificationChannel(
@@ -37,7 +36,8 @@ class TaskSchedulerEngine(context: Context, params: WorkerParameters) : Worker(c
     companion object {
         fun scheduleTask(context: Context, tag: String, title: String, prompt: String, intervalHours: Long) {
             val data = workDataOf("title" to title, "prompt" to prompt)
-            val request = PeriodicWorkRequestBuilder<TaskSchedulerEngine>(intervalHours, TimeUnit.HOURS)
+            val effectiveHours = if (intervalHours < 1L) 1L else intervalHours
+            val request = PeriodicWorkRequestBuilder<TaskSchedulerEngine>(effectiveHours, TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setInputData(data)
                 .addTag(tag)
