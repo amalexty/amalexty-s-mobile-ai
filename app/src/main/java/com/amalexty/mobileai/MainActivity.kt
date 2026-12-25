@@ -2192,9 +2192,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getFullConstitutionWithMemory(): String {
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val assistantName = prefs.getString("ai_assistant_name", "Джарвис") ?: "Джарвис"
+        val personaPreset = prefs.getString("ai_persona_preset", "Строгий инженер (коротко и по делу)") ?: ""
+        val customPrompt = prefs.getString("ai_custom_system_prompt", "") ?: ""
+
+        val personaInstruction = when {
+            personaPreset.contains("Строгий инженер") -> "Твой стиль общения: Строгий инженер — отвечай максимально коротко, технически точно и по делу."
+            personaPreset.contains("Дружелюбный напарник") -> "Твой стиль общения: Дружелюбный напарник — общайся тепло, поддерживай и предлагай лучшие идеи."
+            personaPreset.contains("Подробный наставник") -> "Твой стиль общения: Подробный наставник — объясняй каждый шаг подробно с примерами и архитектурными пояснениями."
+            else -> customPrompt
+        }
+
+        val base = AGENT_CONSTITUTION + "\n\nТебя зовут: $assistantName.\n$personaInstruction"
+
         val facts = getMemoryFacts()
-        if (facts.isEmpty()) return AGENT_CONSTITUTION
-        val sb = StringBuilder(AGENT_CONSTITUTION)
+        if (facts.isEmpty()) return base
+        val sb = StringBuilder(base)
         sb.append("\n\nДолгосрочная память (факты о пользователе и проектах):\n")
         for (f in facts) {
             sb.append("- ").append(f).append("\n")
