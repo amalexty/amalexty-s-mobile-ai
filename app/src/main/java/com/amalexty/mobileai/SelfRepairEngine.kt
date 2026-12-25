@@ -6,6 +6,11 @@ import java.io.File
 object SelfRepairEngine {
 
     fun validateKotlinBeforePush(oldContent: String, newContent: String, filePath: String): String? {
+        val secretRegex = Regex("(AIza[0-9A-Za-z_\\-]{30,}|ghp_[0-9A-Za-z]{30,}|gsk_[0-9A-Za-z]{30,})")
+        if (secretRegex.containsMatchIn(newContent)) {
+            return "БЕЗОПАСНОСТЬ: Обнаружен открытый API-ключ в коде! Храни ключи только в SharedPreferences."
+        }
+
         // 1. Проверка точного баланса фигурных скобок {} и круглых скобок () вне строковых литералов
         if (!hasBalancedBrackets(newContent)) {
             return "Ошибка SelfRepairEngine: Нарушен баланс фигурных {} или круглых () скобок в файле $filePath."

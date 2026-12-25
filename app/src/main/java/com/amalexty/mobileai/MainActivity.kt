@@ -2228,6 +2228,10 @@ class MainActivity : AppCompatActivity() {
         if (openCount != closeCount) {
             return "Нарушен баланс фигурных скобок, отмена отправки"
         }
+        val preCheckErr = SelfRepairEngine.validateKotlinBeforePush(currentCode, patchedCode, path)
+        if (preCheckErr != null) {
+            return "ОШИБКА ПРЕДПРОВЕРКИ: $preCheckErr"
+        }
         val res = updateSelfCode(path, patchedCode, commitMsg)
         watchBuildAndInstall()
         return res
