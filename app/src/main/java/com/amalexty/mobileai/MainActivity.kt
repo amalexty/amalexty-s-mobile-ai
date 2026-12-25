@@ -889,7 +889,7 @@ class MainActivity : AppCompatActivity() {
 7. Точечное редактирование: Никогда не вызывай patch_self_code несколько раз подряд в одном ответе! Вноси изменения одним патчем на один шаг очереди. Для мелких и средних правок своего кода всегда используй быстрый инструмент patch_self_code, а полный update_self_code — только при перестройке большей части файла.
 
 8. Жесткий протокол самомодификации (защита от сбоев):
-- Точный адрес своего кода: Твой исходный код ВСЕГДА находится строго по одному пути: app/src/main/java/com/amalexty/mobileai/MainActivity.kt. Категорически запрещено искать свои файлы через list_files, list_repo_files или search_local_files.
+- Точный адрес своего кода: Твой исходный код находится в папке app/src/main/java/com/amalexty/mobileai/ (MainActivity.kt, ThemeEngine.kt, SelfRepairEngine.kt, AssistantToolsEngine.kt, UpdatePreviewEngine.kt, VaultBackupEngine.kt) — передавай точный путь в read_self_code и patch_self_code. Категорически запрещено искать свои файлы через list_files, list_repo_files или search_local_files.
 - Алгоритм самообновления (3 шага без лишних циклов): На любую просьбу изменить твой интерфейс, логику или добавить функцию: 1) Сразу вызови read_self_code("app/src/main/java/com/amalexty/mobileai/MainActivity.kt", search_query = "..."). 2) При необходимости привлеки run_parallel_agents только один раз (передав Кодеру уже прочитанный код), без повторных поисков. 3) Обязательно вызови patch_self_code (или update_self_code) и дождись запуска watchBuildAndInstall().
 - Использование Context Mode: Используй read_self_code с параметром search_query (по имени нужной функции или текста), чтобы экономить 95% токенов; читай весь файл целиком только при крайней необходимости."""
 
