@@ -1,25 +1,17 @@
 package com.amalexty.mobileai
 
 import android.content.Context
-import android.net.Uri
+import android.os.Environment
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.BufferedWriter
-import java.io.InputStreamReader
-import java.io.OutputStreamWriter
-import javax.crypto.Cipher
-import javax.crypto.spec.IvParameterSpec
-import javax.crypto.spec.SecretKeySpec
-import android.util.Base64
+import java.io.File
 
 object VaultBackupEngine {
-    fun exportBackup(context: Context, destinationUri: Uri, dataJson: String): Boolean {
+    fun exportBackup(context: Context, dataJson: String): Boolean {
         return try {
-            context.contentResolver.openOutputStream(destinationUri)?.use { outputStream ->
-                BufferedWriter(OutputStreamWriter(outputStream, Charsets.UTF_8)).use { writer ->
-                    writer.write(dataJson)
-                }
-            }
+            val downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            if (!downloadDir.exists()) downloadDir.mkdirs()
+            val file = File(downloadDir, "MobileAI_Backup.json")
+            file.writeText(dataJson, Charsets.UTF_8)
             true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -27,12 +19,14 @@ object VaultBackupEngine {
         }
     }
 
-    fun importBackup(context: Context, sourceUri: Uri): String? {
+    fun importBackup(context: Context): String? {
         return try {
-            context.contentResolver.openInputStream(sourceUri)?.use { inputStream ->
-                BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8)).use { reader ->
-                    reader.readText()
-                }
+            val downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val file = File(downloadDir, "MobileAI_Backup.json")
+            if (file.exists()) {
+                file.readText(Charsets.UTF_8)
+            } else {
+                null
             }
         } catch (e: Exception) {
             e.printStackTrace()
