@@ -2934,7 +2934,1022 @@ class MainActivity : AppCompatActivity() {
         return String(bytes)
     }
 
-    private fun updateSelfCode(path: String, newContent: String, commitMsg: String): String {
+    private fun patchSelfCode(path: String, oldSnippet: String, newSnippet: String, commitMsg: String): String {
+        // Проверка баланса фигурных скобок
+        val currentCode = readSelfCode(path)
+        if (currentCode.startsWith("Ошибка")) return currentCode
+        if (!currentCode.contains(oldSnippet)) {
+            return "Ошибка patch_self_code: старый фрагмент (old_snippet) не найден в файле $path"
+        }
+        val patchedCode = currentCode.replace(oldSnippet, newSnippet)
+        val openCount = patchedCode.count { it == '{' }
+        val closeCount = patchedCode.count { it == '}' }
+        if (openCount != closeCount) {
+            return "Нарушен баланс фигурных скобок, отмена отправки"
+        }
+        val res = updateSelfCode(path, patchedCode, commitMsg)
+        watchBuildAndInstall()
+        return res
+    }
+
+    private fun listRepoFiles(repoName: String, path: String): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val h = "api.github" + ".com"
+        val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
+        try {
+            val urlStr = "https://$h/repos/$targetRepo/contents/$path"
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
+            if (conn.responseCode !in 200..299) return "Ошибка чтения репозитория: HTTP ${conn.responseCode}"
+            val text = conn.inputStream.bufferedReader().use { it.readText() }
+            if (text.trim().startsWith("[")) {
+                val arr = JSONArray(text)
+                val names = mutableListOf<String>()
+                for (i in 0 until arr.length()) {
+                    names.add(arr.getJSONObject(i).getString("name"))
+                }
+                return names.joinToString(", ")
+            } else {
+                return JSONObject(text).getString("name")
+            }
+        } catch (e: Exception) {
+            return "Ошибка listRepoFiles: ${e.message}"
+        }
+    }
+
+    private fun readRepoFile(repoName: String, filePath: String): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val h = "api.github" + ".com"
+        val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
+        try {
+            val urlStr = "https://$h/repos/$targetRepo/contents/$filePath"
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github.raw+json")
+            }
+            if (conn.responseCode !in 200..299) return "Ошибка чтения файла репозитория: HTTP ${conn.responseCode}"
+            return conn.inputStream.bufferedReader().use { it.readText() }
+        } catch (e: Exception) {
+            return "Ошибка readRepoFile: ${e.message}"
+        }
+    }
+
+    private fun updateRepoFile(repoName: String, filePath: String, content: String, commitMsg: String): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val h = "api.github" + ".com"
+        val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
+        try {
+            val urlStr = "https://$h/repos/$targetRepo/contents/$filePath"
+            val getConn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
+            var sha = ""
+            if (getConn.responseCode == 200) {
+                sha = JSONObject(getConn.inputStream.bufferedReader().use { it.readText() }).optString("sha", "")
+            }
+
+            val putConn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "PUT"
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("Content-Type", "application/json")
+                doOutput = true
+            }
+            val body = JSONObject()
+                .put("message", commitMsg)
+                .put("content", Base64.encodeToString(content.toByteArray(), Base64.NO_WRAP))
+            if (sha.isNotEmpty()) {
+                body.put("sha", sha)
+            }
+            putConn.outputStream.use { it.write(body.toString().toByteArray()) }
+            if (putConn.responseCode !in 200..299) {
+                val err = putConn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                return "Ошибка обновления файла репозитория (HTTP ${putConn.responseCode}): $err"
+            }
+            
+            // Принудительный запуск сборки workflow через trigger_repo_build и POST-запрос
+            triggerRepoBuild(targetRepo)
+
+            try {
+                val dispatchUrl = URL("https://$h/repos/$targetRepo/actions/workflows/build.yml/dispatches")
+                val dConn = (dispatchUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("Authorization", "Bearer $ghToken")
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("Content-Type", "application/json")
+                    doOutput = true
+                }
+                val pLoad = JSONObject().put("ref", "main")
+                dConn.outputStream.use { it.write(pLoad.toString().toByteArray()) }
+                if (dConn.responseCode == 404 || dConn.responseCode == 422) {
+                    val wfListUrl = URL("https://$h/repos/$targetRepo/actions/workflows")
+                    val wfConn = (wfListUrl.openConnection() as HttpURLConnection).apply {
+                        setRequestProperty("Authorization", "Bearer $ghToken")
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                    }
+                    if (wfConn.responseCode in 200..299) {
+                        val wfJson = JSONObject(wfConn.inputStream.bufferedReader().use { it.readText() })
+                        val wfs = wfJson.getJSONArray("workflows")
+                        if (wfs.length() > 0) {
+                            val wfId = wfs.getJSONObject(0).getLong("id")
+                            val disp2 = URL("https://$h/repos/$targetRepo/actions/workflows/$wfId/dispatches")
+                            val c2 = (disp2.openConnection() as HttpURLConnection).apply {
+                                requestMethod = "POST"
+                                setRequestProperty("Authorization", "Bearer $ghToken")
+                                setRequestProperty("Accept", "application/vnd.github+json")
+                                setRequestProperty("Content-Type", "application/json")
+                                doOutput = true
+                            }
+                            c2.outputStream.use { it.write(pLoad.toString().toByteArray()) }
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+
+            // Цикл отслеживания статуса сборки в liveStatusText
+            scope.launch(Dispatchers.IO) {
+                var checks = 0
+                while (checks < 15) {
+                    delay(10000)
+                    checks++
+                    try {
+                        val runsUrl = URL("https://$h/repos/$targetRepo/actions/runs?per_page=1")
+                        val rConn = (runsUrl.openConnection() as HttpURLConnection).apply {
+                            setRequestProperty("Authorization", "Bearer $ghToken")
+                            setRequestProperty("Accept", "application/vnd.github+json")
+                        }
+                        if (rConn.responseCode in 200..299) {
+                            val runJson = JSONObject(rConn.inputStream.bufferedReader().use { it.readText() })
+                            val runs = runJson.getJSONArray("workflow_runs")
+                            if (runs.length() > 0) {
+                                val run = runs.getJSONObject(0)
+                                val status = run.optString("status", "")
+                                val conclusion = run.optString("conclusion", "")
+                                updateThinkingBubble("⏳ Сборка $targetRepo: $status / $conclusion ($checks/15)")
+                                if (status == "completed") break
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
+
+            return "Файл $filePath в репозитории $targetRepo успешно обновлен, сборка запущена и отслеживается."
+        } catch (e: Exception) {
+            return "Ошибка updateRepoFile: ${e.message}"
+        }
+    }
+
+    private fun triggerRepoBuild(targetRepo: String): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val h = "api.github" + ".com"
+        try {
+            val dispatchUrl = URL("https://$h/repos/$targetRepo/actions/workflows/build.yml/dispatches")
+            val conn = (dispatchUrl.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("Content-Type", "application/json")
+                doOutput = true
+            }
+            val payload = JSONObject().put("ref", "main")
+            conn.outputStream.use { it.write(payload.toString().toByteArray()) }
+            if (conn.responseCode in 200..299) {
+                return "Сборка workflow успешно запущена."
+            } else {
+                // Если build.yml не найден, пробуем получить список воркфлоу
+                val wfListUrl = URL("https://$h/repos/$targetRepo/actions/workflows")
+                val wfConn = (wfListUrl.openConnection() as HttpURLConnection).apply {
+                    setRequestProperty("Authorization", "Bearer $ghToken")
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                }
+                if (wfConn.responseCode in 200..299) {
+                    val wfJson = JSONObject(wfConn.inputStream.bufferedReader().use { it.readText() })
+                    val workflows = wfJson.getJSONArray("workflows")
+                    if (workflows.length() > 0) {
+                        val wfId = workflows.getJSONObject(0).getLong("id")
+                        val disp2 = URL("https://$h/repos/$targetRepo/actions/workflows/$wfId/dispatches")
+                        val conn2 = (disp2.openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            setRequestProperty("Authorization", "Bearer $ghToken")
+                            setRequestProperty("Accept", "application/vnd.github+json")
+                            setRequestProperty("Content-Type", "application/json")
+                            doOutput = true
+                        }
+                        conn2.outputStream.use { it.write(payload.toString().toByteArray()) }
+                        if (conn2.responseCode in 200..299) return "Workflow #$wfId успешно запущен."
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            return "Ошибка триггера сборки: ${e.message}"
+        }
+        return "Не удалось запустить workflow автоматически."
+    }
+
+    private fun compressHistoryIfNeeded() {
+        if (history.length() > 16) {
+            val summaryParts = mutableListOf<String>()
+            val remainingHistory = JSONArray()
+            
+            for (i in 0 until 10) {
+                val item = history.optJSONObject(i) ?: continue
+                val role = item.optString("role", "")
+                val parts = item.optJSONArray("parts")
+                if (parts != null && parts.length() > 0) {
+                    val text = parts.getJSONObject(0).optString("text", "")
+                    if (text.isNotEmpty()) {
+                        summaryParts.add("$role: ${text.take(150)}")
+                    }
+                }
+            }
+            
+            val summaryText = "[Краткое содержание начала диалога:\n" + summaryParts.joinToString("\n") + "\n]"
+            remainingHistory.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", summaryText))))
+            
+            for (i in 10 until history.length()) {
+                remainingHistory.put(history.getJSONObject(i))
+            }
+            
+            while (history.length() > 0) history.remove(0)
+            for (i in 0 until remainingHistory.length()) {
+                history.put(remainingHistory.getJSONObject(i))
+            }
+            saveHistory()
+        }
+    }
+
+    private fun promptApkInstall(apkFile: File, title: String) {
+        lastDownloadedApk = apkFile
+        getSharedPreferences("prefs", MODE_PRIVATE).edit().putString("last_apk_path", apkFile.absolutePath).apply()
+
+        val uri = FileProvider.getUriForFile(this, "$packageName.provider", apkFile)
+        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+        runOnUiThread {
+            buildStatusMeter.setText("🟢 Обновление готово")
+            buildStatusMeter.setTextColor(0xFF34A853.toInt())
+            (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
+            startActivity(installIntent)
+        }
+    }
+
+    private fun openApp(appName: String): String {
+        try {
+            val pm = packageManager
+            val packages = pm.getInstalledApplications(0)
+            for (appInfo in packages) {
+                val label = pm.getApplicationLabel(appInfo).toString()
+                if (label.contains(appName, ignoreCase = true) || appInfo.packageName.contains(appName, ignoreCase = true)) {
+                    val intent = pm.getLaunchIntentForPackage(appInfo.packageName)
+                    if (intent != null) {
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(intent)
+                        return "Приложение '$label' (${appInfo.packageName}) успешно запущено."
+                    }
+                }
+            }
+            return "Приложение по запросу '$appName' не найдено на устройстве."
+        } catch (e: Exception) {
+            return "Ошибка запуска приложения: ${e.message}"
+        }
+    }
+
+    private fun dialPhone(phoneNumber: String): String {
+        try {
+            val cleanNumber = phoneNumber.filter { it.isDigit() || it == '+' }
+            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$cleanNumber")).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            return "Экран набора номера для $cleanNumber успешно открыт."
+        } catch (e: Exception) {
+            return "Ошибка открытия набора номера: ${e.message}"
+        }
+    }
+
+    private fun setSystemAlarm(hour: Int, minutes: Int, message: String): String {
+        try {
+            val intent = Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
+                putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, message.ifEmpty { "Будильник от Mobile AI" })
+                putExtra(android.provider.AlarmClock.EXTRA_HOUR, hour)
+                putExtra(android.provider.AlarmClock.EXTRA_MINUTES, minutes)
+                putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            return "Системный будильник на $hour:$minutes ($message) успешно установлен."
+        } catch (e: Exception) {
+            return "Ошибка установки будильника: ${e.message}"
+        }
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val name = "Обновления"
+            val descriptionText = "Уведомления о готовности новых версий APK"
+            val importance = NotificationManager.IMPORTANCE_HIGH
+            val channel = NotificationChannel("updates", name, importance).apply {
+                description = descriptionText
+            }
+            val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            notificationManager.createNotificationChannel(channel)
+        }
+    }
+
+    private fun setSendButtonState(isRunning: Boolean) {
+        val bg = btnSend.background as? GradientDrawable
+        if (isRunning) {
+            btnSend.setText("➤")
+            bg?.setColor(0xFF0A84FF.toInt())
+        } else {
+            btnSend.setText("➤")
+            bg?.setColor(0xFF0A84FF.toInt())
+            hideThinkingBubble()
+        }
+    }
+
+    private fun updateStatus() {
+        val fName = folderUri?.let { DocumentFile.fromTreeUri(this, it)?.name } ?: "Папка не выбрана"
+        statusLabel.setText("📁 $currentProject | $fName")
+    }
+
+    private fun addAiTraffic(bytes: Long) {
+        if (bytes <= 0) return
+        trafficAiBytes += bytes
+        trafficAiRequests++
+        saveTraffic()
+        updateTrafficDisplay()
+    }
+
+    private fun addGhTraffic(bytes: Long) {
+        if (bytes <= 0) return
+        trafficGhBytes += bytes
+        trafficGhRequests++
+        saveTraffic()
+        updateTrafficDisplay()
+    }
+
+    private fun addMediaTraffic(bytes: Long) {
+        if (bytes <= 0) return
+        trafficMediaBytes += bytes
+        trafficMediaRequests++
+        saveTraffic()
+        updateTrafficDisplay()
+    }
+
+    private fun saveTraffic() {
+        getSharedPreferences("prefs", MODE_PRIVATE).edit()
+            .putLong("tr_ai_bytes", trafficAiBytes)
+            .putInt("tr_ai_reqs", trafficAiRequests)
+            .putLong("tr_gh_bytes", trafficGhBytes)
+            .putInt("tr_gh_reqs", trafficGhRequests)
+            .putLong("tr_media_bytes", trafficMediaBytes)
+            .putInt("tr_media_reqs", trafficMediaRequests)
+            .apply()
+    }
+
+    private fun updateTrafficDisplay() {
+        val total = trafficAiBytes + trafficGhBytes + trafficMediaBytes
+        val text = if (total < 1024 * 1024) {
+            String.format("⚡ Трафик: %.1f КБ", total / 1024.0)
+        } else {
+            String.format("⚡ Трафик: %.2f МБ", total / (1024.0 * 1024.0))
+        }
+        runOnUiThread {
+            trafficMeter.setText(text)
+        }
+    }
+
+    private fun appendMessage(sender: String, text: String, isUser: Boolean, mediaUri: Uri?, mimeType: String?): View {
+        val msgWrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, 6, 0, 6)
+            }
+            gravity = if (isUser) Gravity.END else Gravity.START
+        }
+
+        val maxBubbleWidth = (resources.displayMetrics.widthPixels * 0.82).toInt()
+        val bubble = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(26, 16, 26, 14)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                if (isUser) {
+                    cornerRadii = floatArrayOf(38f, 38f, 38f, 38f, 10f, 10f, 38f, 38f)
+                    setColor(0xFF262A36.toInt())
+                } else {
+                    cornerRadii = floatArrayOf(38f, 38f, 38f, 38f, 38f, 38f, 10f, 10f)
+                    setColor(0xFF182533.toInt())
+                    setStroke(2, 0xFF243447.toInt())
+                }
+            }
+        }
+
+        if (text.startsWith("[Действие:")) {
+            bubble.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 50f
+                setColor(0xFF161E27.toInt())
+                setStroke(2, 0xFF2B3A4C.toInt())
+            }
+            val tv = TextView(this).apply {
+                setText(text)
+                setTextColor(0xFF64B5F6.toInt())
+                textSize = 12.5f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            }
+            bubble.setPadding(24, 10, 24, 10)
+            bubble.addView(tv)
+        } else {
+            if (mediaUri != null && mimeType != null) {
+                if (mediaUri.toString().isNotEmpty()) {
+                    if (mimeType.startsWith("image")) {
+                        val imgView = ImageView(this).apply {
+                            layoutParams = LinearLayout.LayoutParams(600, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 8) }
+                            adjustViewBounds = true
+                            setImageURI(mediaUri)
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                            background = GradientDrawable().apply {
+                                shape = GradientDrawable.RECTANGLE
+                                cornerRadius = 24f
+                                setColor(0xFF121A24.toInt())
+                            }
+                            clipToOutline = true
+                        }
+                        bubble.addView(imgView)
+                    } else if (mimeType.startsWith("video")) {
+                        val videoView = VideoView(this).apply {
+                            layoutParams = LinearLayout.LayoutParams(500, 350).apply { setMargins(0, 0, 0, 8) }
+                            setVideoURI(mediaUri)
+                            setOnPreparedListener { mp -> mp.setLooping(true); start() }
+                        }
+                        bubble.addView(videoView)
+                        val hint = TextView(this).apply {
+                            setText("▶ Видеозапись (нажмите для воспроизведения)")
+                            setTextColor(0xFFAAAAAA.toInt())
+                            textSize = 11f
+                            setOnClickListener { videoView.start() }
+                        }
+                        bubble.addView(hint)
+                    } else if (mimeType.startsWith("audio")) {
+                        val audioCard = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            setPadding(12, 12, 12, 12)
+                            gravity = Gravity.CENTER_VERTICAL
+                            background = GradientDrawable().apply {
+                                shape = GradientDrawable.RECTANGLE
+                                cornerRadius = 16f
+                                setColor(0xFF223142.toInt())
+                            }
+                        }
+                        val btnPlay = Button(this).apply {
+                            setText("▶")
+                            textSize = 14f
+                            setTextColor(0xFFFFFFFF.toInt())
+                            layoutParams = LinearLayout.LayoutParams(80, 80)
+                            setBackgroundColor(Color.TRANSPARENT)
+                            setOnClickListener {
+                                try {
+                                    val mp = MediaPlayer.create(this@MainActivity, mediaUri)
+                                    mp.start()
+                                    mp.setOnCompletionListener { it.release() }
+                                } catch (_: Exception) {}
+                            }
+                        }
+                        val audioName = TextView(this).apply {
+                            setText("🎵 Аудиозапись")
+                            setTextColor(0xFFFFFFFF.toInt())
+                            textSize = 13f
+                            setPadding(12, 0, 0, 0)
+                        }
+                        audioCard.addView(btnPlay)
+                        audioCard.addView(audioName)
+                        bubble.addView(audioCard)
+                    }
+                }
+            }
+
+            if (text.isNotEmpty()) {
+                val formattedText = text.replace(Regex("\\*\\*(.+?)\\*\\*"), "<b>$1</b>").replace("\n", "<br>")
+                val tv = TextView(this).apply {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        setText(android.text.Html.fromHtml(formattedText, android.text.Html.FROM_HTML_MODE_LEGACY))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        setText(android.text.Html.fromHtml(formattedText))
+                    }
+                    setTextColor(0xFFFFFFFF.toInt())
+                    textSize = 15.5f
+                    setTextIsSelectable(false)
+                    maxWidth = maxBubbleWidth
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                }
+                bubble.addView(tv)
+            }
+
+            // Telegram time + status badge under the text
+            val timeCal = java.util.Calendar.getInstance()
+            val timeStr = String.format("%02d:%02d", timeCal.get(java.util.Calendar.HOUR_OF_DAY), timeCal.get(java.util.Calendar.MINUTE))
+            val metaTv = TextView(this).apply {
+                setText(if (isUser) "$timeStr ✓✓" else timeStr)
+                setTextColor(if (isUser) 0xBB7EB4EC.toInt() else 0x8898AABF.toInt())
+                textSize = 11f
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    gravity = Gravity.END
+                    setMargins(0, 4, 0, 0)
+                }
+            }
+            bubble.addView(metaTv)
+        }
+
+        if (isUser && !text.startsWith("[Действие:")) {
+            val showUserMsgOptions = View.OnClickListener {
+                val options = arrayOf("📋 Скопировать", "🔄 Повторить")
+                AlertDialog.Builder(this@MainActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("Сообщение")
+                    .setItems(options) { _, which ->
+                        when (which) {
+                            0 -> {
+                                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                val clip = android.content.ClipData.newPlainText("Сообщение", text)
+                                clipboard.setPrimaryClip(clip)
+                                Toast.makeText(this@MainActivity, "Скопировано в буфер", Toast.LENGTH_SHORT).show()
+                            }
+                            1 -> {
+                                sendMessage(text, null, null)
+                            }
+                        }
+                    }
+                    .show()
+            }
+            bubble.isClickable = true
+            bubble.isFocusable = true
+            bubble.setOnClickListener(showUserMsgOptions)
+            bubble.setOnLongClickListener {
+                showUserMsgOptions.onClick(bubble)
+                true
+            }
+        }
+
+        msgWrapper.addView(bubble)
+        messagesContainer.addView(msgWrapper)
+        scrollView.post { scrollView.smoothScrollTo(0, messagesContainer.bottom) }
+        return msgWrapper
+    }
+
+    private fun showKeysDialog() {
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(36, 24, 36, 24); setBackgroundColor(0xFF1B1B1D.toInt()) }
+        val edGemini = EditText(this).apply { 
+            setText(prefs.getString("api_key", ""))
+            hint = "Gemini API Key (можно несколько через запятую или перевод строки)"
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF767678.toInt())
+            minLines = 3
+            gravity = Gravity.TOP or Gravity.START
+        }
+        val edGit = EditText(this).apply { setText(prefs.getString("gh_token", "")); hint = "GitHub Token"; setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF767678.toInt()) }
+        box.addView(edGemini); box.addView(edGit)
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Ключи доступа").setView(box)
+            .setPositiveButton("Сохранить") { _, _ ->
+                prefs.edit().putString("api_key", edGemini.text.toString().trim())
+                    .putString("gh_token", edGit.text.toString().trim()).apply()
+            }.setNegativeButton("Отмена", null).show()
+    }
+
+    private fun togglePreview() {
+        if (webView.visibility == View.VISIBLE) {
+            webView.visibility = View.GONE; scrollView.visibility = View.VISIBLE; return
+        }
+        val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) }
+        if (dir == null) { Toast.makeText(this, "Папка не выбрана", Toast.LENGTH_SHORT).show(); return }
+
+        val files = dir.listFiles()
+        val mediaFile = files.filter { 
+            val name = it.name?.lowercase() ?: ""
+            name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".mp4")
+        }.maxByOrNull { it.lastModified() }
+
+        if (mediaFile != null) {
+            val mime = contentResolver.getType(mediaFile.uri) ?: if (mediaFile.name?.lowercase()?.endsWith(".mp4") == true) "video/mp4" else "image/*"
+            val html = if (mime.startsWith("image")) {
+                "<html><body style='background:#121212;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;'><img src='${mediaFile.uri}' style='max-width:100%;max-height:100%;object-fit:contain;'/></body></html>"
+            } else {
+                "<html><body style='background:#121212;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;'><video controls autoplay src='${mediaFile.uri}' style='max-width:100%;max-height:100%;object-fit:contain;'></video></body></html>"
+            }
+            webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+            scrollView.visibility = View.GONE; webView.visibility = View.VISIBLE
+            return
+        }
+
+        val indexFile = dir.findFile("index.html")
+        if (indexFile != null) {
+            val html = contentResolver.openInputStream(indexFile.uri)?.bufferedReader()?.use { it.readText() } ?: ""
+            webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+            scrollView.visibility = View.GONE; webView.visibility = View.VISIBLE
+            return
+        }
+
+        val fileListStr = files.mapNotNull { it.name }.joinToString("<br>")
+        val html = "<html><body style='background:#121212;color:#eee;font-family:sans-serif;padding:20px;'><h3>Файлы в рабочей папке:</h3><p>$fileListStr</p></body></html>"
+        webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+        scrollView.visibility = View.GONE; webView.visibility = View.VISIBLE
+    }
+
+    private fun ghApi(endpoint: String): URL {
+        val h = "api.github" + ".com"
+        return URL("https://$h/repos/$repo/$endpoint")
+    }
+
+    private fun getLatestBuildError(repoName: String): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return ""
+        val h = "api.github" + ".com"
+        try {
+            val conn = (URL("https://$h/repos/amalexty/$repoName/actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
+            if (conn.responseCode !in 200..299) return ""
+            val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            val runs = json.getJSONArray("workflow_runs")
+            if (runs.length() == 0) return ""
+            val run = runs.getJSONObject(0)
+            val runId = run.getLong("id")
+            if (run.getString("conclusion") == "failure") {
+                val logsUrl = "https://$h/repos/amalexty/$repoName/actions/runs/$runId/logs"
+                val lConn = (URL(logsUrl).openConnection() as HttpURLConnection).apply {
+                    setRequestProperty("Authorization", "Bearer $ghToken")
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                }
+                if (lConn.responseCode in 200..299) {
+                    val errorLines = mutableListOf<String>()
+                    ZipInputStream(lConn.inputStream).use { zis ->
+                        var entry = zis.nextEntry
+                        while (entry != null) {
+                            if (!entry.isDirectory) {
+                                val content = zis.bufferedReader().use { it.readText() }
+                                val lines = content.lines()
+                                for ((idx, line) in lines.withIndex()) {
+                                    if (line.contains("e: file://") || 
+                                        line.contains("Unresolved reference") || 
+                                        line.contains("Too many arguments") || 
+                                        line.contains("Type mismatch") || 
+                                        line.contains("Expecting")) {
+                                        val start = (idx - 15).coerceAtLeast(0)
+                                        val end = (idx + 15).coerceAtMost(lines.size - 1)
+                                        val contextSnippet = lines.subList(start, end).joinToString("\n")
+                                        val currentSig = "$line\n$contextSnippet"
+                                        if (currentSig != lastErrorSignature) {
+                                            sameErrorAttempts = 0
+                                        }
+                                        errorLines.add("--- Ошибка в строке ${idx + 1} ---\n$line\nКонтекст кода (15 строк вокруг):\n$contextSnippet")
+                                    }
+                                }
+                            }
+                            entry = zis.nextEntry
+                        }
+                    }
+                    if (errorLines.isNotEmpty()) {
+                        return errorLines.takeLast(5).joinToString("\n\n")
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        return ""
+    }
+
+    private fun downloadAndInstallUpdate() {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return
+        if (ghToken.isEmpty()) { showKeysDialog(); return }
+        val h = "api.github" + ".com"
+        appendMessage("Система", "Проверка обновлений на GitHub...", false, null, null)
+        sendNotification("Обновление", "Поиск новых версий приложения на GitHub...")
+        runOnUiThread {
+            buildStatusMeter.setText("🟡 Статус: Проверка статуса сборки...")
+            buildStatusMeter.setTextColor(0xFFFBBC05.toInt())
+            (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FBBC05.toInt())
+        }
+        scope.launch {
+            try {
+                val runInfo = withContext(Dispatchers.IO) {
+                    val conn = (URL("https://$h/repos/$repo/actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
+                        setRequestProperty("Authorization", "Bearer $ghToken")
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                    }
+                    if (conn.responseCode !in 200..299) throw Exception("Не удалось получить статус сборок (HTTP ${conn.responseCode})")
+                    val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                    val runs = json.getJSONArray("workflow_runs")
+                    if (runs.length() == 0) throw Exception("Нет запусков воркфлоу на GitHub")
+                    runs.getJSONObject(0)
+                }
+
+                val status = runInfo.optString("status", "")
+                val conclusion = runInfo.optString("conclusion", "")
+                val headCommit = runInfo.optJSONObject("head_commit")
+                val commitMsg = headCommit?.optString("message", "без описания") ?: "без описания"
+                val runId = runInfo.getLong("id")
+
+                if (status == "queued" || status == "in_progress") {
+                    withContext(Dispatchers.Main) {
+                        buildStatusMeter.setText("⏳ Сборка идет...")
+                        buildStatusMeter.setTextColor(0xFFFBBC05.toInt())
+                        (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FBBC05.toInt())
+                        appendMessage("Система", "⏳ На GitHub идет сборка последней версии (коммит: $commitMsg). Подключаюсь...", false, null, null)
+                    }
+                    watchBuildAndInstall()
+                    return@launch
+                }
+
+                if (status == "completed" && conclusion == "failure") {
+                    withContext(Dispatchers.Main) {
+                        buildStatusMeter.setText("❌ Сборка упала, запускаю ремонт...")
+                        buildStatusMeter.setTextColor(0xFFFF453A.toInt())
+                        (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FF453A.toInt())
+                    }
+                    // Запуск авторемонта
+                    watchBuildAndInstall()
+                    return@launch
+                }
+
+                // Если сборка успешна или завершена, скачиваем релиз
+                val apkFile = withContext(Dispatchers.IO) {
+                    val conn = (ghApi("releases/latest").openConnection() as HttpURLConnection).apply {
+                        setRequestProperty("Authorization", "Bearer $ghToken")
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                    }
+                    if (conn.responseCode !in 200..299) throw Exception("Релиз не найден (HTTP ${conn.responseCode})")
+                    val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                    val assets = json.getJSONArray("assets")
+                    if (assets.length() == 0) throw Exception("В релизе нет файлов assets")
+                    val assetUrl = assets.getJSONObject(0).getString("url")
+
+                    val dlConn = (URL(assetUrl).openConnection() as HttpURLConnection).apply {
+                        setRequestProperty("Authorization", "Bearer $ghToken")
+                        setRequestProperty("Accept", "application/octet-stream")
+                        instanceFollowRedirects = false
+                    }
+                    val code = dlConn.responseCode
+                    val actualDlUrl = if (code == 302 || code == 301 || code == 307 || code == 303) {
+                        dlConn.getHeaderField("Location") ?: assetUrl
+                    } else {
+                        assetUrl
+                    }
+
+                    val finalConn = (URL(actualDlUrl).openConnection() as HttpURLConnection).apply {}
+                    val file = File(cacheDir, "update.apk")
+                    val bytes = finalConn.inputStream.use { it.readBytes() }
+
+                    if (bytes.size < 5_000_000 || bytes[0] != 0x50.toByte() || bytes[1] != 0x4B.toByte()) {
+                        val preview = String(bytes.take(200).toByteArray())
+                        throw Exception("Ошибка скачивания APK (неверный формат):\n$preview")
+                    }
+
+                    file.writeBytes(bytes)
+                    addGhTraffic(bytes.size.toLong())
+                    file
+                }
+                sendNotification("Обновление", "Новая версия успешно скачана!")
+                withContext(Dispatchers.Main) {
+                    buildStatusMeter.setText("🟢 Статус: Обновление готово")
+                    buildStatusMeter.setTextColor(0xFF34A853.toInt())
+                    (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
+                    promptApkInstall(apkFile, "Обновление готово к установке")
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    buildStatusMeter.setText("❌ Статус: Ошибка скачивания")
+                    buildStatusMeter.setTextColor(0xFFFF453A.toInt())
+                    (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FF453A.toInt())
+                }
+                appendMessage("Система", "Ошибка обновления: ${e.message}", false, null, null)
+            }
+        }
+    }
+
+    private var lastCheckedRunId = 0L
+    private var lastErrorSignature = ""
+    private var sameErrorAttempts = 0
+
+    private fun watchBuildAndInstall() {
+        val keepAliveIntent = Intent(this, AgentKeepAliveService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(keepAliveIntent)
+        } else {
+            startService(keepAliveIntent)
+        }
+        watchJob?.cancel()
+        watchJob = scope.launch(Dispatchers.IO) {
+            val powerManager = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            var wakeLock: android.os.PowerManager.WakeLock? = null
+            try {
+                wakeLock = powerManager.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "MobileAI::BuildWatcher").apply {
+                    acquire(7 * 60 * 1000L)
+                }
+            } catch (_: Exception) {}
+
+            try {
+                val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return@launch
+                if (ghToken.isEmpty()) return@launch
+                val h = "api.github" + ".com"
+
+                withContext(Dispatchers.Main) {
+                    buildStatusMeter.setText("🟡 Статус: Ожидание сборки на GitHub...")
+                    buildStatusMeter.setTextColor(0xFFFBBC05.toInt())
+                    (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FBBC05.toInt())
+                }
+
+                var attempts = 0
+                while (attempts < 25) {
+                    delay(15000)
+                    attempts++
+                    try {
+                        val conn = (URL("https://$h/repos/$repo/actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
+                            setRequestProperty("Authorization", "Bearer $ghToken")
+                            setRequestProperty("Accept", "application/vnd.github+json")
+                        }
+                        if (conn.responseCode !in 200..299) continue
+                        val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                        val runs = json.getJSONArray("workflow_runs")
+                        if (runs.length() == 0) continue
+                        val run = runs.getJSONObject(0)
+                        val runId = run.getLong("id")
+                        val status = run.optString("status", "")
+                        val conclusion = run.optString("conclusion", "")
+                        val headCommit = run.optJSONObject("head_commit")
+                        val commitMsg = headCommit?.optString("message", "") ?: ""
+
+                        withContext(Dispatchers.Main) {
+                            val percent = (attempts * 100 / 25).coerceAtMost(98)
+                            buildStatusMeter.setText("🟡 Сборка ($percent%)")
+                            AgentKeepAliveService.updateNotification(this@MainActivity, "Mobile AI", "Сборка APK на GitHub ($percent%)", percent, 100, false)
+                        }
+
+                        if (status == "completed") {
+                            if (conclusion == "success") {
+                                isBuildInProgressOrBroken = false
+                                withContext(Dispatchers.Main) {
+                                    buildStatusMeter.setText("🟡 Скачивание APK...")
+                                }
+                                val relConn = (ghApi("releases?per_page=1").openConnection() as HttpURLConnection).apply {
+                                    setRequestProperty("Authorization", "Bearer $ghToken")
+                                    setRequestProperty("Accept", "application/vnd.github+json")
+                                }
+                                val arr = JSONArray(relConn.inputStream.bufferedReader().use { it.readText() })
+                                if (arr.length() > 0) {
+                                    val assets = arr.getJSONObject(0).getJSONArray("assets")
+                                    if (assets.length() > 0) {
+                                        val assetUrl = assets.getJSONObject(0).getString("url")
+                                        val dlConn = (URL(assetUrl).openConnection() as HttpURLConnection).apply {
+                                            setRequestProperty("Authorization", "Bearer $ghToken")
+                                            setRequestProperty("Accept", "application/octet-stream")
+                                        }
+                                        val apkFile = File(cacheDir, "update.apk")
+                                        val total = dlConn.contentLengthLong
+                                        var downloaded = 0L
+                                        var lastUpdateTime = 0L
+                                        dlConn.inputStream.use { inp ->
+                                            apkFile.outputStream().use { out ->
+                                                val buffer = ByteArray(8192)
+                                                var bytesRead: Int
+                                                while (true) {
+                                                    bytesRead = inp.read(buffer)
+                                                    if (bytesRead == -1) break
+                                                    out.write(buffer, 0, bytesRead)
+                                                    downloaded += bytesRead
+                                                    val now = System.currentTimeMillis()
+                                                    if (now - lastUpdateTime > 250) {
+                                                        lastUpdateTime = now
+                                                        withContext(Dispatchers.Main) {
+                                                            if (total > 0) {
+                                                                val pct = ((downloaded * 100) / total).toInt()
+                                                                buildStatusMeter.setText("📥 Скачивание APK: $pct% (${String.format("%.1f", downloaded / 1048576.0)} / ${String.format("%.1f", total / 1048576.0)} МБ)")
+                                                                AgentKeepAliveService.updateNotification(this@MainActivity, "Mobile AI", "Скачивание APK ($pct%)", pct, 100, false)
+                                                            } else {
+                                                                buildStatusMeter.setText("📥 Скачивание APK: ${String.format("%.1f", downloaded / 1048576.0)} МБ...")
+                                                                AgentKeepAliveService.updateNotification(this@MainActivity, "Mobile AI", "Скачивание APK...", -1, 100, true)
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        withContext(Dispatchers.Main) {
+                                            hideThinkingBubble()
+                                            buildStatusMeter.setText("🟢 Обновление готово (нажмите)")
+                                            buildStatusMeter.setTextColor(0xFF34A853.toInt())
+                                            (buildStatusMeter.background as? GradientDrawable)?.setColor(0x3334A853.toInt())
+                                            buildStatusMeter.isClickable = true
+                                            buildStatusMeter.isFocusable = true
+                                            buildStatusMeter.setOnClickListener {
+                                                promptApkInstall(apkFile, "Новая версия успешно собрана!")
+                                            }
+                                            sendNotification("Обновление готово", "Новая версия Mobile AI собрана. Нажмите на статус для установки.")
+                                            promptApkInstall(apkFile, "Новая версия успешно собрана!")
+                                        }
+                                    }
+                                }
+                                break
+                            } else if (conclusion == "failure") {
+                                if (runId == lastCheckedRunId) {
+                                    // Ждем появления нового runId после отправки исправления
+                                    continue
+                                }
+                                lastCheckedRunId = runId
+                                val errLog = getLatestBuildError("amalexty-s-mobile-ai")
+                                val errorSignature = errLog.take(150)
+
+                                if (errorSignature == lastErrorSignature) {
+                                    sameErrorAttempts++
+                                } else {
+                                    lastErrorSignature = errorSignature
+                                    sameErrorAttempts = 1
+                                }
+
+                                if (sameErrorAttempts > 3) {
+                                    withContext(Dispatchers.Main) {
+                                        buildStatusMeter.setText("❌ Ошибка сборки (лимит авторемонта)")
+                                        buildStatusMeter.setTextColor(0xFFFF453A.toInt())
+                                        (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FF453A.toInt())
+                                        appendMessage("Система", "❌ Ошибка повторялась 3 раза подряд. Авторемонт остановлен.\n$errLog", false, null, null)
+                                    }
+                                    break
+                                }
+
+                                withContext(Dispatchers.Main) {
+                                    buildStatusMeter.setText("🔴 Авторемонт попытка $sameErrorAttempts/3")
+                                    buildStatusMeter.setTextColor(0xFFFF453A.toInt())
+                                    (buildStatusMeter.background as? GradientDrawable)?.setColor(0x33FF453A.toInt())
+                                    statusLabel.setText("📁 $currentProject | 🔴 Авторемонт попытка $sameErrorAttempts/3")
+                                    updateThinkingBubble("🔄 Авторемонт попытка $sameErrorAttempts/3: $errLog")
+                                }
+
+                                try {
+                                    val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+                                    val apiKey = prefs.getString("api_key", "") ?: ""
+                                    if (apiKey.isNotEmpty()) {
+                                        val code = readSelfCode("app/src/main/java/com/amalexty/mobileai/MainActivity.kt")
+                                        val repairPrompt = "Исправь ошибку компиляции в исходном коде MainActivity.kt приложения:\nОшибка:\n$errLog\n\nКод:\n$code\n\nВызови patch_self_code с исправленным фрагментом кода."
+                                        history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", repairPrompt))))
+                                        val res = callGeminiWithKeyPool(apiKey)
+                                        val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
+                                        val rParts = candidate.getJSONArray("parts")
+                                        for (i in 0 until rParts.length()) {
+                                            val part = rParts.getJSONObject(i)
+                                            if (part.has("functionCall")) {
+                                                val fc = part.getJSONObject("functionCall")
+                                                if (fc.getString("name") == "patch_self_code" || fc.getString("name") == "update_self_code") {
+                                                    val args = fc.getJSONObject("args")
+                                                    if (fc.getString("name") == "patch_self_code") {
+                                                        patchSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("old_snippet"), args.getString("new_snippet"), args.getString("commit_msg"))
+                                                    } else {
+                                                        updateSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("content"), args.getString("commit_msg"))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                } catch (_: Exception) {}
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
+            } finally {
+                try {
+                    if (wakeLock != null && wakeLock.isHeld) {
+                        wakeLock.release()
+                    }
+                } catch (_: Exception) {}
+                stopService(Intent(this@MainActivity, AgentKeepAliveService::class.java))
+                val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                if (!pm.isInteractive) {
+                    sendNotification("Сборка завершена", "Сборка приложения на GitHub завершена.")
+                }
+            }
+        }
+    }
+
+    private fun readSelfCode(path: String): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val conn = (ghApi("contents/$path").openConnection() as HttpURLConnection).apply {
+            setRequestProperty("Authorization", "Bearer $ghToken")
+            setRequestProperty("Accept", "application/vnd.github.raw+json")
+        }
+        if (conn.responseCode !in 200..299) return "Ошибка чтения: HTTP ${conn.responseCode}"
+        val bytes = conn.inputStream.readBytes()
+        addGhTraffic(bytes.size.toLong())
+        return String(bytes)
+    }
+
+    private 
+    fun updateSelfCode(path: String, newContent: String, commitMsg: String): String {
         // Проверка баланса фигурных скобок
         val openCount = newContent.count { it == '{' }
         val closeCount = newContent.count { it == '}' }
