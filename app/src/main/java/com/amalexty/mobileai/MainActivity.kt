@@ -958,16 +958,13 @@ class MainActivity : AppCompatActivity() {
         val btnMenu = Button(this).apply {
             setText("⋮")
             textSize = 22f
-            setTextColor(0xFFF1F3F4.toInt())
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 20f
-                setColor(0xFF2D2F36.toInt())
-            }
+            applyModernButton(this, "neutral")
             layoutParams = LinearLayout.LayoutParams(96, 96).apply {
                 setMargins(12, 0, 0, 0)
             }
             setOnClickListener { view ->
+                val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+                val keepAlive = prefs.getBoolean("keep_alive_background", true)
                 val popup = PopupMenu(this@MainActivity, view)
                 popup.menu.add("📁 Проекты")
                 popup.menu.add("Очистить чат")
@@ -977,21 +974,23 @@ class MainActivity : AppCompatActivity() {
                 popup.menu.add("🧠 Память агента")
                 popup.menu.add("⏪ Откатить обновление")
                 popup.menu.add("🧹 Очистить кэш")
+                popup.menu.add(if (keepAlive) "🔋 Фоновый режим (WakeLock): ВКЛ" else "🔋 Фоновый режим (WakeLock): ВЫКЛ")
                 popup.menu.add("Ключи доступа")
                 popup.menu.add("📜 Законы агента")
                 popup.menu.add("Обновить приложение")
                 popup.setOnMenuItemClickListener { item ->
-                    when (item.title) {
-                        "📁 Проекты" -> { showProjectsDialog(); true }
-                        "Очистить чат" -> {
+                    val title = item.title?.toString() ?: ""
+                    when {
+                        title.contains("Проекты") -> { showProjectsDialog(); true }
+                        title.contains("Очистить чат") -> {
                             while (history.length() > 0) history.remove(0)
                             messagesContainer.removeAllViews()
                             saveHistory()
                             appendMessage("Система", "Чат проекта '$currentProject' очищен. Новый диалог начат.", false, null, null)
                             true
                         }
-                        "Выбрать папку" -> { pickFolder.launch(null); true }
-                        "📥 Открыть папку загрузок" -> {
+                        title.contains("Выбрать папку") -> { pickFolder.launch(null); true }
+                        title.contains("Открыть папку загрузок") -> {
                             try {
                                 val downloadsDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
                                 val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -1004,13 +1003,19 @@ class MainActivity : AppCompatActivity() {
                             }
                             true
                         }
-                        "Предпросмотр (Тест)" -> { togglePreview(); true }
-                        "🧠 Память агента" -> { showMemoryDialog(); true }
-                        "⏪ Откатить обновление" -> { rollbackLastUpdate(); true }
-                        "🧹 Очистить кэш" -> { smartCleanCache(true); true }
-                        "Ключи доступа" -> { showKeysDialog(); true }
-                        "📜 Законы агента" -> { showConstitutionDialog(); true }
-                        "Обновить приложение" -> { downloadAndInstallUpdate(); true }
+                        title.contains("Предпросмотр") -> { togglePreview(); true }
+                        title.contains("Память агента") -> { showMemoryDialog(); true }
+                        title.contains("Откатить обновление") -> { rollbackLastUpdate(); true }
+                        title.contains("Очистить кэш") -> { smartCleanCache(true); true }
+                        title.contains("Фоновый режим") -> {
+                            val nextState = !keepAlive
+                            prefs.edit().putBoolean("keep_alive_background", nextState).apply()
+                            Toast.makeText(this@MainActivity, if (nextState) "🔋 Фоновый режим (WakeLock) ВКЛ" else "🔋 Фоновый режим (WakeLock) ВЫКЛ", Toast.LENGTH_SHORT).show()
+                            true
+                        }
+                        title.contains("Ключи доступа") -> { showKeysDialog(); true }
+                        title.contains("Законы агента") -> { showConstitutionDialog(); true }
+                        title.contains("Обновить приложение") -> { downloadAndInstallUpdate(); true }
                         else -> false
                     }
                 }
