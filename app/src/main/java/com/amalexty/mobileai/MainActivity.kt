@@ -1463,7 +1463,7 @@ class MainActivity : AppCompatActivity() {
 
         recyclerView.adapter = adapter
 
-                    val touchHelper = androidx.recyclerview.widget.ItemTouchHelper(object : androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
+        val touchHelper = androidx.recyclerview.widget.ItemTouchHelper(object : androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
             androidx.recyclerview.widget.ItemTouchHelper.UP or androidx.recyclerview.widget.ItemTouchHelper.DOWN, 0
         ) {
             override fun onMove(recyclerView: androidx.recyclerview.widget.RecyclerView, viewHolder: androidx.recyclerview.widget.RecyclerView.ViewHolder, target: androidx.recyclerview.widget.RecyclerView.ViewHolder): Boolean {
@@ -1486,15 +1486,18 @@ class MainActivity : AppCompatActivity() {
         touchHelper.attachToRecyclerView(recyclerView)
 
         val btnNewProject = Button(this).apply {
-            setText("➕ Новый проект")
+            setText("+ НОВЫЙ ПРОЕКТ")
             setTextColor(0xFFFFFFFF.toInt())
+            textSize = 14f
+            setTypeface(null, android.graphics.Typeface.BOLD)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 16f
-                setColor(0xFF0A84FF.toInt())
+                cornerRadius = 23f
+                colors = intArrayOf(0xFF3B82F6.toInt(), 0xFF1D4ED8.toInt())
+                orientation = GradientDrawable.Orientation.TOP_BOTTOM
             }
-            setPadding(24, 12, 24, 12)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            elevation = 4f
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 92).apply {
                 setMargins(0, 16, 0, 0)
             }
             setOnClickListener {
