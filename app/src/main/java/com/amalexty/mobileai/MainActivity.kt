@@ -3681,6 +3681,9 @@ class MainActivity : AppCompatActivity() {
                                 } catch (e: Exception) {
                                     lastEx = e
                                     val msg = e.message ?: ""
+                    if (msg.contains("HTTP 400") || msg.contains("API_KEY_INVALID") || msg.contains("HTTP 403") || msg.contains("HTTP 503")) {
+                        break
+                    }
                                     if (msg.contains("429") || msg.contains("PerDay") || msg.contains("PerMonth") || msg.contains("Quota") || msg.contains("RESOURCE_EXHAUSTED")) {
                                         prefs.edit().putInt(limitKeyRpd, 0).apply()
                                     } else if (msg.contains("PerMinute")) {
@@ -3755,7 +3758,7 @@ class MainActivity : AppCompatActivity() {
         val routingMode = prefs.getString("model_routing_mode", "auto") ?: "auto"
         val defaultSmartModel = if (routingMode == "auto") "gemini-3.8-flash" else (prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash")
         val currentModel = customModel ?: defaultSmartModel
-        val fallbackModels = listOf(currentModel, "gemini-3.8-flash", "gemini-3.8-flash").distinct()
+        val fallbackModels = listOf(currentModel, "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-pro").distinct()
 
         var lastErr: Exception? = null
         for (model in fallbackModels) {
@@ -3903,17 +3906,6 @@ class MainActivity : AppCompatActivity() {
         val responseBytes = stream.readBytes()
         addAiTraffic(responseBytes.size.toLong())
         val responseText = String(responseBytes)
-        if ((conn.responseCode == 503 || conn.responseCode == 404) && modelName != "gemini-2.5-flash") {
-            val fbUrl = URL("https://$host/v1beta/models/gemini-2.5-flash:generateContent")
-            val fbConn = (fbUrl.openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
-            }
-            fbConn.outputStream.use { it.write(reqBytes) }
-            val fbStream = if (fbConn.responseCode in 200..299) fbConn.inputStream else fbConn.errorStream
-            val fbText = String(fbStream.readBytes())
-            if (fbConn.responseCode !in 200..299) throw Exception("HTTP ${fbConn.responseCode}: $fbText")
-            return JSONObject(fbText)
-        }
         if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $responseText")
         return JSONObject(responseText)
     }
@@ -4315,17 +4307,6 @@ class MainActivity : AppCompatActivity() {
         val responseBytes = stream.readBytes()
         addAiTraffic(responseBytes.size.toLong())
         val responseText = String(responseBytes)
-        if ((conn.responseCode == 503 || conn.responseCode == 404) && modelName != "gemini-2.5-flash") {
-            val fbUrl = URL("https://$host/v1beta/models/gemini-2.5-flash:generateContent")
-            val fbConn = (fbUrl.openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
-            }
-            fbConn.outputStream.use { it.write(reqBytes) }
-            val fbStream = if (fbConn.responseCode in 200..299) fbConn.inputStream else fbConn.errorStream
-            val fbText = String(fbStream.readBytes())
-            if (fbConn.responseCode !in 200..299) throw Exception("HTTP ${fbConn.responseCode}: $fbText")
-            return JSONObject(fbText)
-        }
         if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $responseText")
         return JSONObject(responseText)
     }
