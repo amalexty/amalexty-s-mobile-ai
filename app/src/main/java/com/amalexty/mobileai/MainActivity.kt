@@ -3776,7 +3776,6 @@ class MainActivity : AppCompatActivity() {
 
         val keyDiagnostics = mutableListOf<String>()
         var lastErr: Exception? = null
-        for (model in fallbackModels) {
             for (keyIndex in keys.indices) {
                 val key = keys[(keyPoolIndex + keyIndex) % keys.size]
                 var retries = 0
