@@ -872,6 +872,7 @@ class MainActivity : AppCompatActivity() {
                 val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
                 val keepAlive = prefs.getBoolean("keep_alive_background", true)
                 val popup = PopupMenu(this@MainActivity, view)
+                popup.menu.add("🎨 Персонализация и стиль")
                 popup.menu.add("📁 Проекты")
                 popup.menu.add("Очистить чат")
                 popup.menu.add("Выбрать папку")
@@ -887,6 +888,7 @@ class MainActivity : AppCompatActivity() {
                 popup.setOnMenuItemClickListener { item ->
                     val title = item.title?.toString() ?: ""
                     when {
+                        title.contains("Персонализация и стиль") -> { showPersonalizationDialog(); true }
                         title.contains("Проекты") -> { showProjectsDialog(); true }
                         title.contains("Очистить чат") -> {
                             while (history.length() > 0) history.remove(0)
