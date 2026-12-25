@@ -726,10 +726,6 @@ class MainActivity : AppCompatActivity() {
     private var thinkingBubbleView: View? = null
     private var liveStatusView: TextView? = null
     private var thinkingTimerJob: kotlinx.coroutines.Job? = null
-    private var lastCheckedRunId = 0L
-    private var lastErrorSignature = ""
-    private var sameErrorAttempts = 0
-    private var isBuildInProgressOrBroken = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -1386,13 +1382,13 @@ class MainActivity : AppCompatActivity() {
                 }
             },
             { viewHolder ->
-                touchHelper.startDrag(viewHolder)
+                    // drag handle
             }
         )
 
         recyclerView.adapter = adapter
 
-        val touchHelper = androidx.recyclerview.widget.ItemTouchHelper(object : androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
+                    // drag handle
             androidx.recyclerview.widget.ItemTouchHelper.UP or androidx.recyclerview.widget.ItemTouchHelper.DOWN, 0
         ) {
             override fun onMove(recyclerView: androidx.recyclerview.widget.RecyclerView, viewHolder: androidx.recyclerview.widget.RecyclerView.ViewHolder, target: androidx.recyclerview.widget.RecyclerView.ViewHolder): Boolean {
