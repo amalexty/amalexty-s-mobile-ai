@@ -3904,10 +3904,15 @@ class MainActivity : AppCompatActivity() {
         addAiTraffic(responseBytes.size.toLong())
         val responseText = String(responseBytes)
         if ((conn.responseCode == 503 || conn.responseCode == 404) && modelName != "gemini-2.5-flash") {
-            return callGeminiFull(apiKey, history, useSearch, "gemini-2.5-flash")
-        }
-        if ((conn.responseCode == 503 || conn.responseCode == 404) && modelName != "gemini-2.5-flash") {
-            return callGeminiCustom(apiKey, customHistory, customSystemInstruction, useSearch, "gemini-2.5-flash")
+            val fbUrl = URL("https://$host/v1beta/models/gemini-2.5-flash:generateContent")
+            val fbConn = (fbUrl.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
+            }
+            fbConn.outputStream.use { it.write(reqBytes) }
+            val fbStream = if (fbConn.responseCode in 200..299) fbConn.inputStream else fbConn.errorStream
+            val fbText = String(fbStream.readBytes())
+            if (fbConn.responseCode !in 200..299) throw Exception("HTTP ${fbConn.responseCode}: $fbText")
+            return JSONObject(fbText)
         }
         if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $responseText")
         return JSONObject(responseText)
@@ -4310,6 +4315,17 @@ class MainActivity : AppCompatActivity() {
         val responseBytes = stream.readBytes()
         addAiTraffic(responseBytes.size.toLong())
         val responseText = String(responseBytes)
+        if ((conn.responseCode == 503 || conn.responseCode == 404) && modelName != "gemini-2.5-flash") {
+            val fbUrl = URL("https://$host/v1beta/models/gemini-2.5-flash:generateContent")
+            val fbConn = (fbUrl.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); setRequestProperty("x-goog-api-key", apiKey); doOutput = true
+            }
+            fbConn.outputStream.use { it.write(reqBytes) }
+            val fbStream = if (fbConn.responseCode in 200..299) fbConn.inputStream else fbConn.errorStream
+            val fbText = String(fbStream.readBytes())
+            if (fbConn.responseCode !in 200..299) throw Exception("HTTP ${fbConn.responseCode}: $fbText")
+            return JSONObject(fbText)
+        }
         if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}: $responseText")
         return JSONObject(responseText)
     }
