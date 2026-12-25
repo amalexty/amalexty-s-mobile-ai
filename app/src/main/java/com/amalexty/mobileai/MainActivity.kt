@@ -1154,7 +1154,7 @@ class MainActivity : AppCompatActivity() {
             ramMeter.setText("🧠 $myAppMb/$usedMb МБ")
         } catch (_: Exception) {}
 
-        val curModel = prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
+        val curModel = prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
         val shortModelName = curModel.replace("gemini-", "").replace("-flash", "f").replace("-preview", "p")
         modelMeter = TextView(this).apply {
             setText("🤖 $shortModelName")
@@ -1895,10 +1895,10 @@ class MainActivity : AppCompatActivity() {
                 for (i in 0 until arr.length()) list.add(arr.getString(i))
                 list.distinct()
             } catch (_: Exception) {
-                listOf("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.1-pro-preview")
+                listOf("gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.1-pro-preview")
             }
         } else {
-            listOf("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.1-pro-preview")
+            listOf("gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.1-pro-preview")
         }
 
         fun addRoleSelector(label: String, prefKey: String, defaultModel: String): Spinner {
@@ -1941,7 +1941,7 @@ class MainActivity : AppCompatActivity() {
 
         val spLead = addRoleSelector("👑 Тимлид", "role_model_lead", "gemini-3.8-flash")
         val spCoder = addRoleSelector("💻 Кодер", "role_model_coder", "gemini-3.8-flash")
-        val spQa = addRoleSelector("🔍 QA", "role_model_qa", "gemini-3.5-flash-lite")
+        val spQa = addRoleSelector("🔍 QA", "role_model_qa", "gemini-3.8-flash")
 
         val btnFetchModels = Button(this).apply {
             setText("🔄 Подтянуть модели с сервера")
@@ -1993,7 +1993,7 @@ class MainActivity : AppCompatActivity() {
                                 fetchedList.add(name)
                             }
                         }
-                        val finalModels = fetchedList.distinct().ifEmpty { listOf("gemini-3.5-flash-lite", "gemini-3.8-flash") }
+                        val finalModels = fetchedList.distinct().ifEmpty { listOf("gemini-3.8-flash", "gemini-3.8-flash") }
                         prefs.edit().putString("cached_models_list", JSONArray(finalModels).toString()).apply()
                         withContext(Dispatchers.Main) {
                             Toast.makeText(this@MainActivity, "Успешно подтянуто моделей с сервера: ${finalModels.size}", Toast.LENGTH_LONG).show()
@@ -3611,7 +3611,7 @@ class MainActivity : AppCompatActivity() {
                             val subHistory = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", "Роль: $role\nЗадание: $taskDesc"))))
                             val workerSystemInstruction = getFullConstitutionWithMemory() + "\n\nТвоя текущая роль в параллельном запуске: " + role
                             
-                            val modelsList = listOf("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.1-pro-preview").distinct()
+                            val modelsList = listOf("gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.1-pro-preview").distinct()
                             var lastEx: Exception? = null
                             for (model in modelsList) {
                                 val limitKeyRpd = "limit_rpd_$model"
@@ -3730,14 +3730,14 @@ class MainActivity : AppCompatActivity() {
             return when {
                 roleName.contains("Архитектор") || roleName.contains("Тимлид") -> prefs.getString("role_model_lead", "gemini-3.8-flash") ?: "gemini-3.8-flash"
                 roleName.contains("Кодер") -> prefs.getString("role_model_coder", "gemini-3.8-flash") ?: "gemini-3.8-flash"
-                else -> prefs.getString("role_model_qa", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
+                else -> prefs.getString("role_model_qa", "gemini-3.8-flash") ?: "gemini-3.8-flash"
             }
         }
         // Автовыбор (Умный роутинг)
         return when {
             roleName.contains("Архитектор") || roleName.contains("Тимлид") -> "gemini-3.8-flash"
             roleName.contains("Кодер") -> "gemini-3.8-flash"
-            else -> "gemini-3.5-flash-lite"
+            else -> "gemini-3.8-flash"
         }
     }
 
@@ -3749,7 +3749,7 @@ class MainActivity : AppCompatActivity() {
         val routingMode = prefs.getString("model_routing_mode", "auto") ?: "auto"
         val defaultSmartModel = if (routingMode == "auto") "gemini-3.8-flash" else (prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash")
         val currentModel = customModel ?: defaultSmartModel
-        val fallbackModels = listOf(currentModel, "gemini-3.8-flash", "gemini-3.5-flash-lite").distinct()
+        val fallbackModels = listOf(currentModel, "gemini-3.8-flash", "gemini-3.8-flash").distinct()
 
         var lastErr: Exception? = null
         for (model in fallbackModels) {
