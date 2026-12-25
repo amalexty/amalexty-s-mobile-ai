@@ -2249,14 +2249,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setSendButtonState(isRunning: Boolean) {
-        val bg = btnSend.background as? GradientDrawable
-        if (isRunning) {
-            btnSend.setText("➤")
-            bg?.setColor(0xFF0A84FF.toInt())
+    private fun setSendButtonState(active: Boolean) {
+        if (active) {
+            applyModernButton(btnSend, "stop")
+            btnSend.setText("⏹")
         } else {
+            applyModernButton(btnSend, "send")
             btnSend.setText("➤")
-            bg?.setColor(0xFF0A84FF.toInt())
             hideThinkingBubble()
         }
     }
