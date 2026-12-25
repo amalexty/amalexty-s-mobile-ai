@@ -831,6 +831,13 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
+        val topBar = LinearLayout(this).apply { 
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(28, 24, 28, 24)
+            setBackgroundColor(0xFF1F2024.toInt())
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
         val titleContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -951,17 +958,34 @@ class MainActivity : AppCompatActivity() {
 
         titleContainer.addView(titleLabel)
         titleContainer.addView(statusLabel)
-        titleContainer.addView(chipsBar)
-        titleContainer.addView(chipsBarRow2)
-        titleContainer.addView(buildStatusMeter)
+        
+        val chipsScroll = HorizontalScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(0, 4, 12, 0)
+            }
+            isHorizontalScrollBarEnabled = false
+        }
+        val innerChipsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        innerChipsContainer.addView(chipsBar)
+        innerChipsContainer.addView(chipsBarRow2)
+        innerChipsContainer.addView(buildStatusMeter)
+        chipsScroll.addView(innerChipsContainer)
 
         val btnMenu = Button(this).apply {
             setText("⋮")
-            textSize = 22f
-            applyModernButton(this, "neutral")
-            layoutParams = LinearLayout.LayoutParams(96, 96).apply {
-                setMargins(12, 0, 0, 0)
+            textSize = 20f
+            setTextColor(0xFFFFFFFF.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 20f
+                setColor(0xFF262932.toInt())
+                setStroke(1, 0xFF374151.toInt())
             }
+            layoutParams = LinearLayout.LayoutParams(120, 120)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 0)
             setOnClickListener { view ->
                 val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
                 val keepAlive = prefs.getBoolean("keep_alive_background", true)
@@ -1023,6 +1047,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        titleContainer.addView(chipsScroll)
         topBar.addView(titleContainer)
         topBar.addView(btnMenu)
 
