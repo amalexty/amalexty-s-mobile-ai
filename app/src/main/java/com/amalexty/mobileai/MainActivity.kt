@@ -1037,12 +1037,7 @@ class MainActivity : AppCompatActivity() {
         val btnAttach = Button(this).apply {
             setText("📎")
             textSize = 20f
-            setTextColor(0xFFF1F3F4.toInt())
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 24f
-                setColor(0xFF2D2F36.toInt())
-            }
+            applyModernButton(this, "attachment")
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 0)
             layoutParams = LinearLayout.LayoutParams(110, 110)
@@ -1052,8 +1047,8 @@ class MainActivity : AppCompatActivity() {
         val inputBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 28f
-            setColor(0xFF1B1C20.toInt())
-            setStroke(2, 0xFF2E3038.toInt())
+            setColor(0xFF1E222B.toInt())
+            setStroke(2, 0xFF333A48.toInt())
         }
         
         inputEdit = EditText(this).apply {
@@ -1074,13 +1069,7 @@ class MainActivity : AppCompatActivity() {
         val btnStopAll = Button(this).apply {
             setText("⏹")
             textSize = 15f
-            setTextColor(0xFFFF453A.toInt())
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 24f
-                setColor(0xFF2D2F36.toInt())
-                setStroke(2, 0xFFFF453A.toInt())
-            }
+            applyModernButton(this, "stop")
             layoutParams = LinearLayout.LayoutParams(96, 96).apply {
                 setMargins(8, 0, 8, 0)
             }
@@ -1111,12 +1100,7 @@ class MainActivity : AppCompatActivity() {
         btnSend = Button(this).apply {
             setText("➤")
             textSize = 15f
-            setTextColor(0xFFFFFFFF.toInt())
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 24f
-                setColor(0xFF0A84FF.toInt())
-            }
+            applyModernButton(this, "send")
             layoutParams = LinearLayout.LayoutParams(96, 96)
             setOnClickListener { 
                 val text = inputEdit.text.toString().trim()
