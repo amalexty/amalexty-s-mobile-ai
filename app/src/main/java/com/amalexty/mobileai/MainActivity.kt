@@ -2274,6 +2274,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateRepoFile(repoName: String, filePath: String, content: String, commitMsg: String): String {
+        val lowMsg = (commitMsg + " " + filePath).lowercase()
+        if (lowMsg.contains("public") || lowMsg.contains("private") || lowMsg.contains("публич") || lowMsg.contains("приват") || lowMsg.contains("visibility")) {
+            return "ОШИБКА ИНСТРУМЕНТА: Изменение файла не меняет видимость репозитория! Немедленно вызови инструмент set_repo_visibility(repo_name='$repoName', is_private=false/true)."
+        }
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
@@ -3742,7 +3746,9 @@ class MainActivity : AppCompatActivity() {
         if (keys.isEmpty()) throw Exception("Не указан Gemini API Key")
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        val currentModel = customModel ?: prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
+        val routingMode = prefs.getString("model_routing_mode", "auto") ?: "auto"
+        val defaultSmartModel = if (routingMode == "auto") "gemini-3.8-flash" else (prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash")
+        val currentModel = customModel ?: defaultSmartModel
         val fallbackModels = listOf(currentModel, "gemini-3.8-flash", "gemini-3.5-flash-lite").distinct()
 
         var lastErr: Exception? = null
@@ -3869,7 +3875,9 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "send_notification").put("description", "Отправить системное Push-уведомление Android со звуком и вибро").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("title", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("title").put("message"))))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        val modelName = overrideModel ?: prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
+        val rMode = prefs.getString("model_routing_mode", "auto") ?: "auto"
+        val defM = if (rMode == "auto") "gemini-3.8-flash" else (prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash")
+        val modelName = overrideModel ?: defM
         
         val payload = JSONObject().put("contents", history).put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
 
@@ -4213,6 +4221,14 @@ class MainActivity : AppCompatActivity() {
                     }
                     liveStatusText = null
                 }
+                updateStatus()
+                for (i in 0 until allTasks.size) {
+                    val t = allTasks.getOrNull(i)
+                    if (t != null && t.optString("status") != "cancelled") {
+                        t.put("status", "completed")
+                    }
+                }
+                renderTasksQueue()
                 setSendButtonState(false)
             }
         }
@@ -4257,7 +4273,9 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "send_notification").put("description", "Отправить системное Push-уведомление Android").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("title", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("title").put("message"))))
 
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-        val modelName = overrideModel ?: prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
+        val rMode = prefs.getString("model_routing_mode", "auto") ?: "auto"
+        val defM = if (rMode == "auto") "gemini-3.8-flash" else (prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash")
+        val modelName = overrideModel ?: defM
 
         val payload = JSONObject()
             .put("contents", customHistory)
