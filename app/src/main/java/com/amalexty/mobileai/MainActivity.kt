@@ -883,7 +883,11 @@ class MainActivity : AppCompatActivity() {
    - Управление файлами чужих репо -> list_repo_files, read_repo_file, update_repo_file, delete_github_repo, trigger_repo_build.
    - Управление телефоном -> open_app, dial_phone, set_alarm, send_notification.
    - Создание новых Android-приложений -> build_external_apk.
-5. САМОЛЕЧЕНИЕ: Если сборка упала — вызови get_latest_build_error, назови точную причину из лога и исправь код."""
+5. САМОУСТАНОВКА ИНСТРУМЕНТОВ (SKILLS):
+   - Если не хватает готового инструмента, но задачу можно решить через REST API — выполни её через http_request(method, url, body) (для github.com токен подставляется сам).
+   - Чтобы сохранить навык навсегда — вызови install_skill(name, description, method, url_template, body_template, params_list) с плейсхолдерами {param}.
+   - Редактируй Kotlin-код (patch_self_code) ТОЛЬКО для нативных функций Android (UI, сервисы, Intent).
+6. САМОЛЕЧЕНИЕ: Если сборка упала — вызови get_latest_build_error, назови точную причину из лога и исправь код."""
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -3658,6 +3662,8 @@ class MainActivity : AppCompatActivity() {
                                     "open_app" -> openApp(args.getString("app_name"))
                                     "dial_phone" -> dialPhone(args.getString("phone_number"))
                                     "set_alarm" -> setSystemAlarm(args.getInt("hour"), args.getInt("minutes"), args.optString("message", "Будильник"))
+                                    "http_request" -> executeHttpRequest(args.getString("method"), args.getString("url"), args.optString("body", ""))
+                                    "install_skill" -> installCustomSkill(args.getString("name"), args.getString("description"), args.getString("method"), args.getString("url_template"), args.optString("body_template", ""), args.optString("params_list", ""))
                                     "save_memory" -> saveMemory(args.getString("fact"))
                                                 "forget_memory" -> forgetMemory(args.getString("keyword"))
                                                 "download_image_from_web" -> downloadImageFromWeb(args.getString("query_or_url"), args.getString("filename"))
@@ -3847,6 +3853,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun callGeminiFull(apiKey: String, overrideModel: String? = null): JSONObject {
         val decls = JSONArray()
+            .put(JSONObject().put("name", "http_request").put("description", "Выполнить HTTP/REST API запрос (для github.com токен подставляется автоматически)").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("method", JSONObject().put("type", "STRING")).put("url", JSONObject().put("type", "STRING")).put("body", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("method").put("url"))))
+            .put(JSONObject().put("name", "install_skill").put("description", "Установить новый постоянный API-инструмент. В url_template и body_template используй {arg}.").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("name", JSONObject().put("type", "STRING")).put("description", JSONObject().put("type", "STRING")).put("method", JSONObject().put("type", "STRING")).put("url_template", JSONObject().put("type", "STRING")).put("body_template", JSONObject().put("type", "STRING")).put("params_list", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("name").put("description").put("method").put("url_template"))))
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
             .put(JSONObject().put("name", "write_file").put("description", "Записать файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
             .put(JSONObject().put("name", "list_files").put("description", "Список файлов в папке").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject())))
@@ -4144,7 +4152,7 @@ class MainActivity : AppCompatActivity() {
                                         }
                                     }
                                     "send_notification" -> sendNotification(args.getString("title"), args.getString("message"))
-                                    else -> "Неизвестный инструмент: $fn"
+                                    else -> executeCustomSkill(fn, args)
                                 }
                             }
                             statusLabel.setText("📁 $currentProject | ⚙️ Действие: $fn")
@@ -4670,6 +4678,69 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {
             "Ошибка setRepoVisibility: ${e.message}"
         }
+    }
+
+    private fun executeHttpRequest(method: String, urlStr: String, body: String): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
+        return try {
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = method.uppercase()
+                connectTimeout = 20000
+                readTimeout = 20000
+                if (urlStr.contains("github.com") && ghToken.isNotEmpty()) {
+                    setRequestProperty("Authorization", "Bearer $ghToken")
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                }
+                if (body.isNotEmpty()) {
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    doOutput = true
+                }
+            }
+            if (body.isNotEmpty()) conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val c = conn.responseCode
+            val s = if (c in 200..299) conn.inputStream else conn.errorStream
+            "HTTP $c: ${(s?.bufferedReader()?.use { it.readText() } ?: "").take(3500)}"
+        } catch (e: Exception) { "Ошибка http_request: ${e.message}" }
+    }
+
+    private fun installCustomSkill(name: String, desc: String, method: String, urlTpl: String, bodyTpl: String, paramsList: String): String {
+        val cleanName = name.trim().replace(Regex("[^a-zA-Z0-9_]"), "_")
+        if (cleanName.isEmpty()) return "Ошибка: некорректное имя навыка."
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        return try {
+            val arr = JSONArray(prefs.getString("custom_skills_json", "[]"))
+            val newArr = JSONArray()
+            for (i in 0 until arr.length()) {
+                val item = arr.getJSONObject(i)
+                if (item.optString("name") != cleanName) newArr.put(item)
+            }
+            newArr.put(JSONObject().put("name", cleanName).put("description", desc).put("method", method.uppercase()).put("url_template", urlTpl).put("body_template", bodyTpl).put("params_list", paramsList))
+            prefs.edit().putString("custom_skills_json", newArr.toString()).apply()
+            "Навык '$cleanName' установлен и добавлен в список инструментов!"
+        } catch (e: Exception) { "Ошибка установки навыка: ${e.message}" }
+    }
+
+    private fun executeCustomSkill(fnName: String, args: JSONObject): String {
+        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        return try {
+            val arr = JSONArray(prefs.getString("custom_skills_json", "[]"))
+            for (i in 0 until arr.length()) {
+                val sk = arr.getJSONObject(i)
+                if (sk.optString("name") == fnName) {
+                    var u = sk.getString("url_template")
+                    var b = sk.optString("body_template", "")
+                    val keys = args.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val v = args.optString(k, "")
+                        u = u.replace("{$k}", v)
+                        b = b.replace("{$k}", v)
+                    }
+                    return executeHttpRequest(sk.getString("method"), u, b)
+                }
+            }
+            "Неизвестный инструмент: $fnName. Выполни через http_request и сохрани через install_skill."
+        } catch (e: Exception) { "Ошибка навыка $fnName: ${e.message}" }
     }
 
     private fun deleteRepo(repoName: String): String {
