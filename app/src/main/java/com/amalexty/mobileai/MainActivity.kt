@@ -3327,7 +3327,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun readSelfCode(path: String): String {
+    private fun readSelfCode(path: String, searchQuery: String? = null, startLine: Int? = null, endLine: Int? = null): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val conn = (ghApi("contents/$path").openConnection() as HttpURLConnection).apply {
             setRequestProperty("Authorization", "Bearer $ghToken")
@@ -3336,7 +3336,38 @@ class MainActivity : AppCompatActivity() {
         if (conn.responseCode !in 200..299) return "Ошибка чтения: HTTP ${conn.responseCode}"
         val bytes = conn.inputStream.readBytes()
         addGhTraffic(bytes.size.toLong())
-        return String(bytes)
+        val fullContent = String(bytes)
+        val lines = fullContent.lines()
+
+        if (startLine != null && endLine != null) {
+            val start = (startLine - 1).coerceAtLeast(0)
+            val end = (endLine - 1).coerceAtMost(lines.size - 1)
+            return lines.subList(start, end + 1).mapIndexed { idx, line -> "${start + idx + 1}: $line" }.joinToString("\n")
+        }
+
+        if (!searchQuery.isNullOrEmpty()) {
+            val results = mutableListOf<String>()
+            for ((idx, line) in lines.withIndex()) {
+                if (line.contains(searchQuery, ignoreCase = true)) {
+                    val start = (idx - 45).coerceAtLeast(0)
+                    val end = (idx + 45).coerceAtMost(lines.size - 1)
+                    val snippet = lines.subList(start, end + 1).mapIndexed { sIdx, sLine -> "${start + sIdx + 1}: $sLine" }.joinToString("\n")
+                    results.append("--- Совпадение в строке ${idx + 1} для '$searchQuery' ---\n$snippet")
+                }
+            }
+            if (results.isNotEmpty()) {
+                return results.take(4).joinToString("\n\n")
+            }
+            return "Совпадений для '$searchQuery' не найдено."
+        }
+
+        // Если файл слишком большой и параметры не указаны, возвращаем первые 300 строк с подсказкой про search_query
+        if (lines.size > 350) {
+            val snippet = lines.subList(0, 300).mapIndexed { idx, line -> "${idx + 1}: $line" }.joinToString("\n")
+            return "Файл большой (${lines.size} строк). Показаны первые 300 строк. Используйте read_self_code(path, search_query='имя_функции') для точечного поиска:\n\n$snippet"
+        }
+
+        return fullContent
     }
 
     private fun updateSelfCode(path: String, newContent: String, commitMsg: String): String {
