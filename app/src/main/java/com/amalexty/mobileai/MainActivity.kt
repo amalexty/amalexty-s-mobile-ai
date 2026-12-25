@@ -818,14 +818,7 @@ class MainActivity : AppCompatActivity() {
 
         trafficMeter = TextView(this).apply {
             setText("⚡ Трафик: 0 КБ")
-            setTextColor(0xFF8AB4F8.toInt())
-            textSize = 11f
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f
-                setColor(0x338AB4F8.toInt())
-            }
-            setPadding(14, 6, 14, 6)
+            applyChipStyle(this, 0xFF8AB4F8.toInt(), 0x338AB4F8.toInt())
             isClickable = true
             isFocusable = true
             setOnClickListener { showTrafficDialog() }
@@ -833,14 +826,7 @@ class MainActivity : AppCompatActivity() {
 
         val ramMeter = TextView(this).apply {
             setText("🧠 ОЗУ: расчет...")
-            setTextColor(0xFF81C995.toInt())
-            textSize = 11f
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f
-                setColor(0x3381C995.toInt())
-            }
-            setPadding(14, 6, 14, 6)
+            applyChipStyle(this, 0xFF81C995.toInt(), 0x3381C995.toInt())
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 setMargins(0, 4, 0, 0)
             }
@@ -866,14 +852,7 @@ class MainActivity : AppCompatActivity() {
         val curModel = prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
         val modelMeter = TextView(this).apply {
             setText("🤖 $curModel")
-            setTextColor(0xFFD2E3FC.toInt())
-            textSize = 11f
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f
-                setColor(0x33A8C7FA.toInt())
-            }
-            setPadding(14, 6, 14, 6)
+            applyChipStyle(this, 0xFFD2E3FC.toInt(), 0x33A8C7FA.toInt())
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 setMargins(10, 0, 0, 0)
             }
@@ -896,14 +875,7 @@ class MainActivity : AppCompatActivity() {
 
         buildStatusMeter = TextView(this).apply {
             setText("🟢 Статус: Готов к работе")
-            setTextColor(0xFF34A853.toInt())
-            textSize = 11f
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f
-                setColor(0x3334A853.toInt())
-            }
-            setPadding(12, 4, 12, 4)
+            applyChipStyle(this, 0xFF34A853.toInt(), 0x3334A853.toInt())
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 setMargins(0, 4, 0, 0)
             }
@@ -919,13 +891,8 @@ class MainActivity : AppCompatActivity() {
 
         val btnMenu = Button(this).apply {
             setText("⋮")
-            textSize = 22f
-            setTextColor(0xFFF1F3F4.toInt())
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 20f
-                setColor(0xFF2D2F36.toInt())
-            }
+            textSize = 20f
+            applyModernButton(this, "menu")
             layoutParams = LinearLayout.LayoutParams(96, 96).apply {
                 setMargins(12, 0, 0, 0)
             }
