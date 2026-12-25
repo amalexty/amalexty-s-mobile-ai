@@ -3351,7 +3351,7 @@ class MainActivity : AppCompatActivity() {
                     val start = (idx - 45).coerceAtLeast(0)
                     val end = (idx + 45).coerceAtMost(lines.size - 1)
                     val snippet = lines.subList(start, end + 1).mapIndexed { sIdx, sLine -> "${start + sIdx + 1}: $sLine" }.joinToString("\n")
-                    results.append("--- Совпадение в строке ${idx + 1} для '$searchQuery' ---\n$snippet")
+                    results.add("--- Совпадение в строке ${idx + 1} для '$searchQuery' ---\n$snippet")
                 }
             }
             if (results.isNotEmpty()) {
