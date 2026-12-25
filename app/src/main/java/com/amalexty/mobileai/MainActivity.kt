@@ -386,7 +386,6 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private var liveStatusContainer: LinearLayout? = null
 
     private fun smartCleanCache(manual: Boolean = false) {
         scope.launch(Dispatchers.IO) {
