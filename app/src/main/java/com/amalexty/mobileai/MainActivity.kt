@@ -3681,7 +3681,19 @@ class MainActivity : AppCompatActivity() {
                                 } catch (e: Exception) {
                                     lastEx = e
                                     val msg = e.message ?: ""
-                    if (msg.contains("HTTP 400") || msg.contains("API_KEY_INVALID") || msg.contains("HTTP 403") || msg.contains("HTTP 503")) {
+                    val keyTag = "${key.take(9)}..."
+                    val reason = when {
+                        msg.contains("API_KEY_INVALID") || msg.contains("HTTP 400") -> "❌ Невалидный ключ или неверный формат (HTTP 400)"
+                        msg.contains("HTTP 403") -> "⛔ Доступ запрещён / ключ заблокирован (HTTP 403)"
+                        msg.contains("HTTP 404") -> "❓ Модель $model не поддерживается этим ключом (HTTP 404)"
+                        msg.contains("429") || msg.contains("RESOURCE_EXHAUSTED") -> "⏳ Исчерпан лимит/квота запросов (HTTP 429)"
+                        msg.contains("HTTP 503") || msg.contains("UNAVAILABLE") -> "🔥 Сервер модели $model перегружен (HTTP 503)"
+                        else -> "⚠️ Сбой сети/API: ${msg.take(80)}"
+                    }
+                    val diagLine = "🔑 [$keyTag] ($model): $reason"
+                    if (!keyDiagnostics.contains(diagLine)) keyDiagnostics.add(diagLine)
+                    updateThinkingBubble("Пропускаю $keyTag ($reason)...")
+                    if (msg.contains("HTTP 400") || msg.contains("API_KEY_INVALID") || msg.contains("HTTP 403") || msg.contains("HTTP 404") || msg.contains("HTTP 503")) {
                         break
                     }
                                     if (msg.contains("429") || msg.contains("PerDay") || msg.contains("PerMonth") || msg.contains("Quota") || msg.contains("RESOURCE_EXHAUSTED")) {
@@ -3761,6 +3773,7 @@ class MainActivity : AppCompatActivity() {
         val fallbackModels = listOf(currentModel, "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-pro").distinct()
 
         var lastErr: Exception? = null
+        val keyDiagnostics = mutableListOf<String>()
         for (model in fallbackModels) {
             for (keyIndex in keys.indices) {
                 val key = keys[(keyPoolIndex + keyIndex) % keys.size]
@@ -3809,7 +3822,12 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        throw lastErr ?: Exception("Исчерпаны все ключи и резервные модели Gemini.")
+        val report = if (keyDiagnostics.isNotEmpty()) {
+            "Ни один API-ключ не сработал. Отчёт по ключам:\n\n" + keyDiagnostics.joinToString("\n")
+        } else {
+            lastErr?.message ?: "Все ключи API недоступны"
+        }
+        throw Exception(report)
     }
 
     private fun pruneToolOutputs(rawHistory: JSONArray): JSONArray {
