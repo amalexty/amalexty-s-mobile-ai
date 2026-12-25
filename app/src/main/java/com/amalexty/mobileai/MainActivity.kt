@@ -2892,8 +2892,8 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 var attempts = 0
-                while (attempts < 25) {
-                    delay(15000)
+                while (attempts < 45) {
+                    delay(2000)
                     attempts++
                     try {
                         val conn = (URL("https://$h/repos/$repo/actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
@@ -2911,17 +2911,23 @@ class MainActivity : AppCompatActivity() {
                         val headCommit = run.optJSONObject("head_commit")
                         val commitMsg = headCommit?.optString("message", "") ?: ""
 
-                        withContext(Dispatchers.Main) {
-                            val percent = (attempts * 100 / 25).coerceAtMost(98)
-                            buildStatusMeter.setText("🟡 Сборка ($percent%)")
-                            AgentKeepAliveService.updateNotification(this@MainActivity, "Mobile AI", "Сборка APK на GitHub ($percent%)", percent, 100, false)
+                        if (status == "queued" || status == "in_progress") {
+                            // Принудительно сбрасываем любые флаги паузы
+                            isBuildInProgressOrBroken = false
+                            val percent = (attempts * 2).coerceAtMost(95)
+                            withContext(Dispatchers.Main) {
+                                buildStatusMeter.setText("🟡 Сборка APK ($percent%)")
+                                AgentKeepAliveService.updateNotification(this@MainActivity, "Mobile AI", "Сборка APK на GitHub ($percent%)", percent, 100, false)
+                            }
+                            continue
                         }
 
                         if (status == "completed") {
                             if (conclusion == "success") {
                                 isBuildInProgressOrBroken = false
                                 withContext(Dispatchers.Main) {
-                                    buildStatusMeter.setText("🟡 Скачивание APK...")
+                                    buildStatusMeter.setText("🟢 Сборка 100% — Скачивание APK...")
+                                    AgentKeepAliveService.updateNotification(this@MainActivity, "Mobile AI", "Сборка завершена (100%)", 100, 100, false)
                                 }
                                 val relConn = (ghApi("releases?per_page=1").openConnection() as HttpURLConnection).apply {
                                     setRequestProperty("Authorization", "Bearer $ghToken")
@@ -2935,12 +2941,24 @@ class MainActivity : AppCompatActivity() {
                                         val dlConn = (URL(assetUrl).openConnection() as HttpURLConnection).apply {
                                             setRequestProperty("Authorization", "Bearer $ghToken")
                                             setRequestProperty("Accept", "application/octet-stream")
+                                            instanceFollowRedirects = false
+                                        }
+                                        val code = dlConn.responseCode
+                                        val actualDlUrl = if (code == 302 || code == 301 || code == 307 || code == 303) {
+                                            dlConn.getHeaderField("Location") ?: assetUrl
+                                        } else {
+                                            assetUrl
+                                        }
+
+                                        val finalConn = (URL(actualDlUrl).openConnection() as HttpURLConnection).apply {
+                                            connectTimeout = 15000
+                                            readTimeout = 30000
                                         }
                                         val apkFile = File(cacheDir, "update.apk")
-                                        val total = dlConn.contentLengthLong
+                                        val total = finalConn.contentLengthLong
                                         var downloaded = 0L
                                         var lastUpdateTime = 0L
-                                        dlConn.inputStream.use { inp ->
+                                        finalConn.inputStream.use { inp ->
                                             apkFile.outputStream().use { out ->
                                                 val buffer = ByteArray(8192)
                                                 var bytesRead: Int
@@ -2950,16 +2968,19 @@ class MainActivity : AppCompatActivity() {
                                                     out.write(buffer, 0, bytesRead)
                                                     downloaded += bytesRead
                                                     val now = System.currentTimeMillis()
-                                                    if (now - lastUpdateTime > 250) {
+                                                    if (now - lastUpdateTime > 300) {
                                                         lastUpdateTime = now
                                                         withContext(Dispatchers.Main) {
                                                             if (total > 0) {
                                                                 val pct = ((downloaded * 100) / total).toInt()
-                                                                buildStatusMeter.setText("📥 Скачивание APK: $pct% (${String.format("%.1f", downloaded / 1048576.0)} / ${String.format("%.1f", total / 1048576.0)} МБ)")
-                                                                AgentKeepAliveService.updateNotification(this@MainActivity, "Mobile AI", "Скачивание APK ($pct%)", pct, 100, false)
+                                                                val downloadedMb = downloaded / (1024.0 * 1024.0)
+                                                                val totalMb = total / (1024.0 * 1024.0)
+                                                                buildStatusMeter.setText(String.format("📥 Скачивание APK: %d%% (%.1f / %.1f МБ)", pct, downloadedMb, totalMb))
+                                                                AgentKeepAliveService.updateNotification(this@MainActivity, "Mobile AI", String.format("Скачивание APK: %d%% (%.1f / %.1f МБ)", pct, downloadedMb, totalMb), pct, 100, false)
                                                             } else {
-                                                                buildStatusMeter.setText("📥 Скачивание APK: ${String.format("%.1f", downloaded / 1048576.0)} МБ...")
-                                                                AgentKeepAliveService.updateNotification(this@MainActivity, "Mobile AI", "Скачивание APK...", -1, 100, true)
+                                                                val downloadedMb = downloaded / (1024.0 * 1024.0)
+                                                                buildStatusMeter.setText(String.format("📥 Скачивание APK: %.1f МБ...", downloadedMb))
+                                                                AgentKeepAliveService.updateNotification(this@MainActivity, "Mobile AI", String.format("Скачивание APK: %.1f МБ...", downloadedMb), -1, 100, true)
                                                             }
                                                         }
                                                     }
@@ -2984,7 +3005,6 @@ class MainActivity : AppCompatActivity() {
                                 break
                             } else if (conclusion == "failure") {
                                 if (runId == lastCheckedRunId) {
-                                    // Ждем появления нового runId после отправки исправления
                                     continue
                                 }
                                 lastCheckedRunId = runId
