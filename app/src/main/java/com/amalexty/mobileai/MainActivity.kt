@@ -956,30 +956,35 @@ class MainActivity : AppCompatActivity() {
         trafficMeter = TextView(this).apply {
             setText("⚡ Трафик: 0 КБ")
             setTextColor(0xFF8AB4F8.toInt())
-            textSize = 11f
+            textSize = 12f
+            gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f
+                cornerRadius = 14f
                 setColor(0x338AB4F8.toInt())
             }
-            setPadding(14, 6, 14, 6)
+            setPadding(8, 8, 8, 8)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(0, 0, 6, 0)
+            }
             isClickable = true
             isFocusable = true
             setOnClickListener { showTrafficDialog() }
         }
 
         val ramMeter = TextView(this).apply {
-            setText("🧠 ОЗУ: расчет...")
+            setText("🧠 ОЗУ: ...")
             setTextColor(0xFF81C995.toInt())
-            textSize = 11f
+            textSize = 12f
+            gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f
+                cornerRadius = 14f
                 setColor(0x3381C995.toInt())
             }
-            setPadding(14, 6, 14, 6)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(8, 0, 0, 0)
+            setPadding(8, 8, 8, 8)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(0, 0, 6, 0)
             }
         }
 
@@ -991,24 +996,25 @@ class MainActivity : AppCompatActivity() {
             val mems = actManager.getProcessMemoryInfo(pids)
             val myAppRssKb = if (mems.isNotEmpty()) mems[0].totalPss.toLong() else 0L
             val myAppMb = myAppRssKb / 1024
-            val totalMb = memInfo.totalMem / (1024 * 1024)
             val usedMb = (memInfo.totalMem - memInfo.availMem) / (1024 * 1024)
-            ramMeter.setText("🧠 ОЗУ: $myAppMb / $usedMb МБ")
+            ramMeter.setText("🧠 $myAppMb/$usedMb МБ")
         } catch (_: Exception) {}
 
         val curModel = prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
+        val shortModelName = curModel.replace("gemini-", "").replace("-flash", "f").replace("-preview", "p")
         val modelMeter = TextView(this).apply {
-            setText("🤖 $curModel")
+            setText("🤖 $shortModelName")
             setTextColor(0xFFD2E3FC.toInt())
-            textSize = 11f
+            textSize = 12f
+            gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f
+                cornerRadius = 14f
                 setColor(0x33A8C7FA.toInt())
             }
-            setPadding(14, 6, 14, 6)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(8, 0, 0, 0)
+            setPadding(8, 8, 8, 8)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(0, 0, 6, 0)
             }
             isClickable = true
             isFocusable = true
@@ -1016,17 +1022,18 @@ class MainActivity : AppCompatActivity() {
         }
 
         buildStatusMeter = TextView(this).apply {
-            setText("🟢 Статус: Готов")
+            setText("🟢 Готов")
             setTextColor(0xFF34A853.toInt())
-            textSize = 11f
+            textSize = 12f
+            gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f
+                cornerRadius = 14f
                 setColor(0x3334A853.toInt())
             }
-            setPadding(14, 6, 14, 6)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(8, 0, 0, 0)
+            setPadding(8, 8, 8, 8)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(0, 0, 0, 0)
             }
         }
 
@@ -1036,7 +1043,25 @@ class MainActivity : AppCompatActivity() {
         chipsBar.addView(buildStatusMeter)
         updateTrafficDisplay()
 
-        chipsScroll.addView(chipsBar)
+        val chipsWrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, 10, 0, 0)
+            }
+            gravity = Gravity.CENTER_VERTICAL
+            weightSum = 4f
+        }
+        chipsBar.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        chipsBar.removeView(trafficMeter)
+        chipsBar.removeView(ramMeter)
+        chipsBar.removeView(modelMeter)
+        chipsBar.removeView(buildStatusMeter)
+        chipsWrapper.addView(trafficMeter)
+        chipsWrapper.addView(ramMeter)
+        chipsWrapper.addView(modelMeter)
+        chipsWrapper.addView(buildStatusMeter)
+
+        chipsScroll.addView(chipsWrapper)
         topBar.addView(chipsScroll)
 
         messagesContainer = LinearLayout(this).apply {
