@@ -831,13 +831,6 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        val topBar = LinearLayout(this).apply { 
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(28, 24, 28, 24)
-            setBackgroundColor(0xFF1F2024.toInt())
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
         val titleContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
