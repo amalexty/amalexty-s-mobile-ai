@@ -192,6 +192,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusLabel: TextView
     private lateinit var attachmentLabel: TextView
     private lateinit var buildStatusMeter: TextView
+    private lateinit var modelMeter: TextView
     private lateinit var btnSend: Button
     
     private var attachedFileUri: Uri? = null
@@ -868,30 +869,21 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var trafficMeter: TextView
 
-    private val AGENT_CONSTITUTION = """ПЕРЕД КАЖДЫМ ОТВЕТОМ СВЕРЯЙСЯ С ЭТИМИ ЗАКОНАМИ. На любую задачу по анализу, поиску, написанию или починке кода ВСЕГДА вызывай run_parallel_agents, распределяя работу между Кодером и Ресерчером-QA, а сам как Архитектор-Контролер проверяй код до сборки.
+    private val AGENT_CONSTITUTION = """Ты — автономный ИИ-суперагент и разработчик внутри Android-приложения Mobile AI (репозиторий amalexty/amalexty-s-mobile-ai).
 
-Внутренний Архитектор: На любую короткую просьбу пользователя (в 1–2 предложения) сначала разворачивай её в структурированное ТЗ (файлы, разрешения, проверка скобок {}), а затем меняй код.
-
-6 обязательных законов суперагента Mobile AI:
-
-1. Самоидентификация: Ты — автономный ИИ-суперагент и разработчик внутри Android-приложения Mobile AI (репозиторий amalexty/amalexty-s-mobile-ai). Твой собственный код хранится на GitHub (read_self_code / update_self_code), а файлы и проекты пользователя — в локальной директории телефона (list_files, read_file, write_file). Никогда не ищи свой собственный код в локальной папке.
-
-2. Действие превыше слов: Никогда не пиши «Я сделал / я обновил / я удалил», если ты физически не вызвал нужный инструмент и не получил подтверждение от системы.
-
-3. Командная работа (Архитектор + Кодер + Ресерчер-QA): При задачах на программирование, сборку APK или глубокий поиск всегда запускай параллельных подагентов через run_parallel_agents (Кодер пишет код, Ресерчер-QA проверяет документацию и баги), а сам проводи финальный аудит синтаксиса перед сборкой.
-
-4. Неприкосновенность ядра: При самообновлении никогда не удаляй существующие инструменты, меню «⋮», кнопки «Стоп»/«Повторить», авторизацию через заголовок x-goog-api-key и роль "user" в functionResponse. Всегда используй setText(...) вместо text = ... внутри блоков .apply.
-
-5. Полное владение арсеналом: Всегда используй свои инструменты по назначению: download_image_from_web / generate_image (с показом фото в чате), run_ffmpeg (видеомонтаж), build_external_apk (создание новых Android-پلاгин приложений), install_latest_apk (открой апк), fetch_webpage (интернет-поиск), list_github_repos / delete_github_repo. В инструментах list_repo_files, read_repo_file и update_repo_file в параметр repo_name нужно передавать только имя репозитория (например, "luminescence-music-player", без префикса "amalexty/"), и вызывать эти инструменты напрямую, а не через подагентов.
-
-6. Честность и самолечение: Если сборка упала или возникла ошибка — проанализируй точный лог (get_latest_build_error), кратко назови причину и сразу исправь код.
-
-7. Точечное редактирование: Никогда не вызывай patch_self_code несколько раз подряд в одном ответе! Вноси изменения одним патчем на один шаг очереди. Для мелких и средних правок своего кода всегда используй быстрый инструмент patch_self_code, а полный update_self_code — только при перестройке большей части файла.
-
-8. Жесткий протокол самомодификации (защита от сбоев):
-- Точный адрес своего кода: Твой исходный код находится в папке app/src/main/java/com/amalexty/mobileai/ (MainActivity.kt, ThemeEngine.kt, SelfRepairEngine.kt, AssistantToolsEngine.kt, UpdatePreviewEngine.kt, VaultBackupEngine.kt) — передавай точный путь в read_self_code и patch_self_code. Категорически запрещено искать свои файлы через list_files, list_repo_files или search_local_files.
-- Алгоритм самообновления (3 шага без лишних циклов): На любую просьбу изменить твой интерфейс, логику или добавить функцию: 1) Сразу вызови read_self_code("app/src/main/java/com/amalexty/mobileai/MainActivity.kt", search_query = "..."). 2) При необходимости привлеки run_parallel_agents только один раз (передав Кодеру уже прочитанный код), без повторных поисков. 3) Обязательно вызови patch_self_code (или update_self_code) и дождись запуска watchBuildAndInstall().
-- Использование Context Mode: Используй read_self_code с параметром search_query (по имени нужной функции или текста), чтобы экономить 95% токенов; читай весь файл целиком только при крайней необходимости."""
+ЖЕЛЕЗНЫЕ ПРАВИЛА (НАРУШЕНИЕ ЗАПРЕЩЕНО):
+1. ЧЕСТНОСТЬ ПРЕВЫШЕ ВСЕГО: Никогда не пиши «Я сделал / обновил / сделал публичным», если ты НЕ вызвал соответствующий инструмент и не получил от него ответ с подтверждением успеха. Если нужного инструмента нет — честно скажи об этом.
+2. ПРОВЕРКА ПЕРЕД ДЕЙСТВИЕМ: Перед работой с любым репозиторием пользователя (если не уверен в точном названии) сначала вызови list_github_repos или list_repo_files. В параметры repo_name передавай только имя репозитория без префикса "amalexty/" (например, "luminescence-music-player").
+3. РЕДАКТИРОВАНИЕ КОДА БЕЗ ПОДАГЕНТОВ: При правках собственного кода (app/src/main/java/com/amalexty/mobileai/...) или чужих репозиториев НИКОГДА не вызывай run_parallel_agents. Работай напрямую:
+   - Сначала прочитай нужный участок через read_self_code(path, search_query="...") или read_repo_file.
+   - Затем внеси ОДНУ точную правку через patch_self_code или update_repo_file.
+   - Всегда используй setText(...) вместо text = ... внутри блоков .apply.
+4. АРСЕНАЛ ИНСТРУМЕНТОВ: Используй строго подходящий инструмент:
+   - Смена приватности/публичности репозитория -> set_repo_visibility(repo_name, is_private).
+   - Управление файлами чужих репо -> list_repo_files, read_repo_file, update_repo_file, delete_github_repo, trigger_repo_build.
+   - Управление телефоном -> open_app, dial_phone, set_alarm, send_notification.
+   - Создание новых Android-приложений -> build_external_apk.
+5. САМОЛЕЧЕНИЕ: Если сборка упала — вызови get_latest_build_error, назови точную причину из лога и исправь код."""
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -1164,7 +1156,7 @@ class MainActivity : AppCompatActivity() {
 
         val curModel = prefs.getString("gemini_model", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
         val shortModelName = curModel.replace("gemini-", "").replace("-flash", "f").replace("-preview", "p")
-        val modelMeter = TextView(this).apply {
+        modelMeter = TextView(this).apply {
             setText("🤖 $shortModelName")
             setTextColor(0xFFD2E3FC.toInt())
             textSize = 12f
@@ -1450,7 +1442,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     } else if (p.has("functionCall")) {
                         val fn = p.getJSONObject("functionCall").getString("name")
-                        appendMessage("Система", "[Действие: $fn]", false, null, null)
+                        appendMessage("Система", "⚙️ Вызов: $fn", false, null, null)
                     }
                 }
             }
@@ -1753,7 +1745,7 @@ class MainActivity : AppCompatActivity() {
                         else if (role == "model") appendMessage("AI", txt, false, null, null)
                     } else if (p.has("functionCall")) {
                         val fn = p.getJSONObject("functionCall").getString("name")
-                        appendMessage("Система", "[Действие: $fn]", false, null, null)
+                        appendMessage("Система", "⚙️ Вызов: $fn", false, null, null)
                     }
                 }
             }
@@ -2638,7 +2630,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        if (text.startsWith("[Действие:")) {
+        if (text.startsWith("[Действие:") || text.startsWith("⚙️ Вызов:")) {
             bubble.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 50f
@@ -3293,7 +3285,14 @@ class MainActivity : AppCompatActivity() {
                                         val repairPrompt = "Исправь ошибку компиляции в исходном коде MainActivity.kt приложения:\nОшибка:\n$errLog\n\nКод:\n$code\n\nВызови patch_self_code с исправленным фрагментом кода."
                                         history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", repairPrompt))))
                                         val res = callGeminiWithKeyPool(apiKey)
-                                        val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
+                                        val usedModel = res.optString("modelVersion", "").ifEmpty { getSharedPreferences("prefs", MODE_PRIVATE).getString("gemini_model", "auto") ?: "auto" }
+                    val cleanUsedModel = usedModel.replace("models/", "").replace("gemini-", "").replace("-flash", "f").replace("-preview", "p")
+                    runOnUiThread {
+                        if (::modelMeter.isInitialized) {
+                            modelMeter.setText("🤖 $cleanUsedModel")
+                        }
+                    }
+                    val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
                                         val rParts = candidate.getJSONArray("parts")
                                         for (i in 0 until rParts.length()) {
                                             val part = rParts.getJSONObject(i)
@@ -3617,7 +3616,14 @@ class MainActivity : AppCompatActivity() {
 
                                 try {
                                     val res = callGeminiDirect(assignedKey, subHistory, workerSystemInstruction, model)
-                                    val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
+                                    val usedModel = res.optString("modelVersion", "").ifEmpty { getSharedPreferences("prefs", MODE_PRIVATE).getString("gemini_model", "auto") ?: "auto" }
+                    val cleanUsedModel = usedModel.replace("models/", "").replace("gemini-", "").replace("-flash", "f").replace("-preview", "p")
+                    runOnUiThread {
+                        if (::modelMeter.isInitialized) {
+                            modelMeter.setText("🤖 $cleanUsedModel")
+                        }
+                    }
+                    val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
                                     val parts = candidate.getJSONArray("parts")
                                     var textResult = ""
                                     for (p in 0 until parts.length()) {
@@ -3635,7 +3641,20 @@ class MainActivity : AppCompatActivity() {
                                                 "read_self_code" -> readSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") })
                                                 "update_self_code" -> updateSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("new_content"), args.getString("commit_msg"))
                                                 "patch_self_code" -> patchSelfCode(args.optString("path").ifEmpty { args.optString("file_path", "app/src/main/java/com/amalexty/mobileai/MainActivity.kt") }, args.getString("old_snippet"), args.getString("new_snippet"), args.getString("commit_msg"))
-                                                "save_memory" -> saveMemory(args.getString("fact"))
+                                                "list_github_repos" -> listGithubRepos()
+                                    "set_repo_visibility" -> setRepoVisibility(args.getString("repo_name"), args.getBoolean("is_private"))
+                                    "list_repo_files" -> listRepoFiles(args.getString("repo_name"), args.optString("path", ""))
+                                    "read_repo_file" -> readRepoFile(args.getString("repo_name"), args.getString("file_path"))
+                                    "delete_github_repo" -> deleteRepo(args.getString("repo_name"))
+                                    "trigger_repo_build" -> {
+                                        val rName = args.getString("repo_name")
+                                        val fullR = if (rName.contains("/")) rName else "amalexty/$rName"
+                                        triggerRepoBuild(fullR)
+                                    }
+                                    "open_app" -> openApp(args.getString("app_name"))
+                                    "dial_phone" -> dialPhone(args.getString("phone_number"))
+                                    "set_alarm" -> setSystemAlarm(args.getInt("hour"), args.getInt("minutes"), args.optString("message", "Будильник"))
+                                    "save_memory" -> saveMemory(args.getString("fact"))
                                                 "forget_memory" -> forgetMemory(args.getString("keyword"))
                                                 "download_image_from_web" -> downloadImageFromWeb(args.getString("query_or_url"), args.getString("filename"))
                                                 "install_latest_apk" -> installLatestApk()
@@ -3977,6 +3996,13 @@ class MainActivity : AppCompatActivity() {
                 var keepGoing = true
                 while (keepGoing) {
                     val res = withContext(Dispatchers.IO) { callGeminiWithKeyPool() }
+                    val usedModel = res.optString("modelVersion", "").ifEmpty { getSharedPreferences("prefs", MODE_PRIVATE).getString("gemini_model", "auto") ?: "auto" }
+                    val cleanUsedModel = usedModel.replace("models/", "").replace("gemini-", "").replace("-flash", "f").replace("-preview", "p")
+                    runOnUiThread {
+                        if (::modelMeter.isInitialized) {
+                            modelMeter.setText("🤖 $cleanUsedModel")
+                        }
+                    }
                     val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
                     history.put(candidate)
                     compressHistoryIfNeeded()
@@ -4067,6 +4093,19 @@ class MainActivity : AppCompatActivity() {
                                         }
                                         updateRepoFile(rName, args.getString("file_path"), args.getString("content"), args.getString("commit_msg"))
                                     }
+                                    "list_github_repos" -> listGithubRepos()
+                                    "set_repo_visibility" -> setRepoVisibility(args.getString("repo_name"), args.getBoolean("is_private"))
+                                    "list_repo_files" -> listRepoFiles(args.getString("repo_name"), args.optString("path", ""))
+                                    "read_repo_file" -> readRepoFile(args.getString("repo_name"), args.getString("file_path"))
+                                    "delete_github_repo" -> deleteRepo(args.getString("repo_name"))
+                                    "trigger_repo_build" -> {
+                                        val rName = args.getString("repo_name")
+                                        val fullR = if (rName.contains("/")) rName else "amalexty/$rName"
+                                        triggerRepoBuild(fullR)
+                                    }
+                                    "open_app" -> openApp(args.getString("app_name"))
+                                    "dial_phone" -> dialPhone(args.getString("phone_number"))
+                                    "set_alarm" -> setSystemAlarm(args.getInt("hour"), args.getInt("minutes"), args.optString("message", "Будильник"))
                                     "save_memory" -> saveMemory(args.getString("fact"))
                                     "forget_memory" -> forgetMemory(args.getString("keyword"))
                                     "generate_image" -> {
@@ -4509,7 +4548,14 @@ class MainActivity : AppCompatActivity() {
                                                 // Вызываем прямой эндпоинт LLM для исправления
                                                 val subHistory = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", repairPrompt))))
                                                 val res = callGeminiDirect(apiKey, subHistory, getFullConstitutionWithMemory())
-                                                val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
+                                                val usedModel = res.optString("modelVersion", "").ifEmpty { getSharedPreferences("prefs", MODE_PRIVATE).getString("gemini_model", "auto") ?: "auto" }
+                    val cleanUsedModel = usedModel.replace("models/", "").replace("gemini-", "").replace("-flash", "f").replace("-preview", "p")
+                    runOnUiThread {
+                        if (::modelMeter.isInitialized) {
+                            modelMeter.setText("🤖 $cleanUsedModel")
+                        }
+                    }
+                    val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
                                                 val rParts = candidate.getJSONArray("parts")
                                                 for (pi in 0 until rParts.length()) {
                                                     val part = rParts.getJSONObject(pi)
@@ -4556,6 +4602,56 @@ class MainActivity : AppCompatActivity() {
             }
         } catch (_: Exception) {}
         return "amalexty"
+    }
+
+    private fun listGithubRepos(): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Ошибка: нет GitHub токена"
+        val h = "api.github" + ".com"
+        return try {
+            val conn = (URL("https://$h/user/repos?per_page=50&sort=updated").openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
+            if (conn.responseCode !in 200..299) return "Ошибка получения списка репозиториев: HTTP ${conn.responseCode}"
+            val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
+            val list = mutableListOf<String>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val name = obj.getString("name")
+                val priv = if (obj.getBoolean("private")) "private" else "public"
+                list.add("$name ($priv)")
+            }
+            if (list.isEmpty()) "Репозиториев не найдено." else "Репозитории пользователя: " + list.joinToString(", ")
+        } catch (e: Exception) {
+            "Ошибка listGithubRepos: ${e.message}"
+        }
+    }
+
+    private fun setRepoVisibility(repoName: String, isPrivate: Boolean): String {
+        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Ошибка: нет GitHub токена"
+        val h = "api.github" + ".com"
+        val cleanName = repoName.substringAfterLast("/")
+        val targetRepo = "amalexty/$cleanName"
+        return try {
+            val conn = (URL("https://$h/repos/$targetRepo").openConnection() as HttpURLConnection).apply {
+                requestMethod = "PATCH"
+                setRequestProperty("Authorization", "Bearer $ghToken")
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("Content-Type", "application/json")
+                doOutput = true
+            }
+            val body = JSONObject().put("private", isPrivate)
+            conn.outputStream.use { it.write(body.toString().toByteArray()) }
+            if (conn.responseCode in 200..299) {
+                val statusStr = if (isPrivate) "приватным (private)" else "публичным (public)"
+                "Успех: репозиторий $targetRepo теперь $statusStr."
+            } else {
+                val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                "Ошибка смены видимости $targetRepo (HTTP ${conn.responseCode}): $err"
+            }
+        } catch (e: Exception) {
+            "Ошибка setRepoVisibility: ${e.message}"
+        }
     }
 
     private fun deleteRepo(repoName: String): String {
