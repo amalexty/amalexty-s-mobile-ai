@@ -3616,7 +3616,8 @@ class MainActivity : AppCompatActivity() {
                             val workerSystemInstruction = getFullConstitutionWithMemory() + "\n\nТвоя текущая роль в параллельном запуске: " + role
                             
                             val modelsList = listOf("gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.1-pro-preview").distinct()
-                            var lastEx: Exception? = null
+                            val keyDiagnostics = mutableListOf<String>()
+                var lastEx: Exception? = null
                             for (model in modelsList) {
                                 val limitKeyRpd = "limit_rpd_$model"
                                 val limitKeyRpm = "limit_rpm_$model"
@@ -3703,7 +3704,8 @@ class MainActivity : AppCompatActivity() {
                                     }
                                 }
                             }
-                            throw lastEx ?: Exception("Все модели исчерпаны для $role")
+                            val rep = if (keyDiagnostics.isNotEmpty()) "Все ключи/модели для $role не сработали:\n" + keyDiagnostics.joinToString("\n") else (lastEx?.message ?: "Все модели исчерпаны для $role")
+                throw Exception(rep)
                         }
                     }
                     deferreds.awaitAll().joinToString("\n---\n")
@@ -3772,6 +3774,7 @@ class MainActivity : AppCompatActivity() {
         val currentModel = customModel ?: defaultSmartModel
         val fallbackModels = listOf(currentModel, "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-pro").distinct()
 
+        val keyDiagnostics = mutableListOf<String>()
         var lastErr: Exception? = null
         val keyDiagnostics = mutableListOf<String>()
         for (model in fallbackModels) {
