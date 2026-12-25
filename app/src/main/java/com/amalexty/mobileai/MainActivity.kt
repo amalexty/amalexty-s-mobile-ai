@@ -1310,12 +1310,28 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showConstitutionDialog() {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("📜 Законы суперагента")
-            .setMessage(AGENT_CONSTITUTION)
-            .setPositiveButton("Закрыть", null)
-            .show()
+    private fun cleanupActionBubbles() {
+        runOnUiThread {
+            try {
+                val toRemove = mutableListOf<View>()
+                for (i in 0 until messagesContainer.childCount) {
+                    val wrapper = messagesContainer.getChildAt(i) as? LinearLayout ?: continue
+                    for (j in 0 until wrapper.childCount) {
+                        val bubble = wrapper.getChildAt(j) as? LinearLayout ?: continue
+                        for (k in 0 until bubble.childCount) {
+                            val tv = bubble.getChildAt(k) as? TextView ?: continue
+                            val txt = tv.text?.toString() ?: ""
+                            if (txt.startsWith("[Действие:")) {
+                                toRemove.add(wrapper)
+                            }
+                        }
+                    }
+                }
+                for (v in toRemove) {
+                    messagesContainer.removeView(v)
+                }
+            } catch (_: Exception) {}
+        }
     }
 
     private fun showProjectsDialog() {
