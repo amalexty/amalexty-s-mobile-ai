@@ -4395,7 +4395,7 @@ class MainActivity : AppCompatActivity() {
         return "Скачанный APK-файл внешнего приложения не найден в папке Загрузки."
     }
 
-    fun buildExternalApk(repoName: String, filesJsonStr: String): String {
+    fun MainActivity.buildExternalApk(repoName: String, filesJsonStr: String): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         
