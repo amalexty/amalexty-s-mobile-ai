@@ -924,6 +924,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         appContextRef = applicationContext
+        mainActivityRef = this
         
         // 1. Перехватчик сбоев
         val oldHandler = Thread.getDefaultUncaughtExceptionHandler()
@@ -4599,7 +4600,7 @@ class MainActivity : AppCompatActivity() {
                                                 val res = callGeminiDirect(apiKey, subHistory, getFullConstitutionWithMemory())
                                                 val usedModel = res.optString("modelVersion", "").ifEmpty { getSharedPreferences("prefs", MODE_PRIVATE).getString("gemini_model", "auto") ?: "auto" }
                     val cleanUsedModel = usedModel.replace("models/", "").replace("gemini-", "").replace("-flash", "f").replace("-preview", "p")
-                    runOnUiThread {
+                    mainActivityRef?.runOnUiThread {
                         if (::modelMeter.isInitialized) {
                             modelMeter.setText("🤖 $cleanUsedModel")
                         }
@@ -4620,9 +4621,9 @@ class MainActivity : AppCompatActivity() {
                                             }
                                         } catch (_: Exception) {}
                                     } else {
-                                        runOnUiThread {
-                                            buildStatusMeter.setText("❌ Ошибка сборки $repoName")
-                                            buildStatusMeter.setTextColor(0xFFFF453A.toInt())
+                                        mainActivityRef?.runOnUiThread {
+                                            mainActivityRef?.buildStatusMeter?.setText("❌ Ошибка сборки $repoName")
+                                            mainActivityRef?.buildStatusMeter?.setTextColor(0xFFFF453A.toInt())
                                         }
                                         return "Сборка приложения $repoName упала после 3 попыток авторемонта:\n$errLog"
                                     }
@@ -4791,3 +4792,5 @@ class MainActivity : AppCompatActivity() {
 private var appContextRef: android.content.Context? = null
 
 }
+
+private var mainActivityRef: MainActivity? = null
