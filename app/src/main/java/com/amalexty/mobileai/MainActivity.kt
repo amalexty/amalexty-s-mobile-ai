@@ -4264,9 +4264,9 @@ class MainActivity : AppCompatActivity() {
                 setSendButtonState(false)
             }
         }
-    }
 
-    fun MainActivity.saveHistory() {
+
+    fun saveHistory() {
         try {
             getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).edit()
                 .putString("chat_history_$currentProject", history.toString())
@@ -4275,7 +4275,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    fun MainActivity.cleanupHistoryOnError() {
+    fun cleanupHistoryOnError() {
         while (history.length() > 0) {
             val last = history.optJSONObject(history.length() - 1) ?: break
             val role = last.optString("role")
@@ -4290,7 +4290,7 @@ class MainActivity : AppCompatActivity() {
         saveHistory()
     }
 
-    fun MainActivity.callGeminiDirect(apiKey: String, customHistory: JSONArray, customSystemInstruction: String? = null, overrideModel: String? = null): JSONObject {
+    fun callGeminiDirect(apiKey: String, customHistory: JSONArray, customSystemInstruction: String? = null, overrideModel: String? = null): JSONObject {
         val decls = JSONArray()
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
             .put(JSONObject().put("name", "write_file").put("description", "Записать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
@@ -4332,7 +4332,7 @@ class MainActivity : AppCompatActivity() {
         return JSONObject(responseText)
     }
 
-    fun MainActivity.generateImage(prompt: String, filename: String, apiKey: String): String {
+    fun generateImage(prompt: String, filename: String, apiKey: String): String {
         val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
         val host = "generativelanguage" + ".googleapis.com"
         val url = URL("https://$host/v1beta/models/imagen-3.0-generate-002:predict")
@@ -4360,7 +4360,7 @@ class MainActivity : AppCompatActivity() {
         return "Картинка создана: $filename"
     }
 
-    fun MainActivity.runFfmpeg(cmd: String, inputFile: String, outputFile: String): String {
+    fun runFfmpeg(cmd: String, inputFile: String, outputFile: String): String {
         val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
         val srcFile = dir.findFile(inputFile) ?: return "Входной файл не найден"
         val cacheIn = File(cacheDir, inputFile)
@@ -4382,7 +4382,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun MainActivity.installLatestApk(): String {
+    fun installLatestApk(): String {
         val downloadsDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
         val apk = downloadsDir.listFiles()?.filter { it.name.endsWith(".apk") && !it.name.contains("self_update") && !it.name.contains("update.apk") }?.maxByOrNull { it.lastModified() }
             ?: cacheDir.listFiles()?.filter { it.name.endsWith(".apk") && !it.name.contains("self_update") && !it.name.contains("update.apk") }?.maxByOrNull { it.lastModified() }
@@ -4395,7 +4395,7 @@ class MainActivity : AppCompatActivity() {
         return "Скачанный APK-файл внешнего приложения не найден в папке Загрузки."
     }
 
-    fun MainActivity.buildExternalApk(repoName: String, filesJsonStr: String): String {
+    fun buildExternalApk(repoName: String, filesJsonStr: String): String {
         val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         
@@ -4640,7 +4640,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun MainActivity.getUserLogin(ghToken: String): String {
+    fun getUserLogin(ghToken: String): String {
         try {
             val h = "api.github" + ".com"
             val conn = (URL("https://$h/user").openConnection() as HttpURLConnection).apply {
@@ -4654,7 +4654,7 @@ class MainActivity : AppCompatActivity() {
         return "amalexty"
     }
 
-    fun MainActivity.listGithubRepos(): String {
+    fun listGithubRepos(): String {
         val ghToken = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Ошибка: нет GitHub токена"
         val h = "api.github" + ".com"
         return try {
@@ -4677,7 +4677,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun MainActivity.setRepoVisibility(repoName: String, isPrivate: Boolean): String {
+    fun setRepoVisibility(repoName: String, isPrivate: Boolean): String {
         val ghToken = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Ошибка: нет GitHub токена"
         val h = "api.github" + ".com"
         val cleanName = repoName.substringAfterLast("/")
@@ -4704,7 +4704,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun MainActivity.executeHttpRequest(ctx: android.content.Context, method: String, urlStr: String, body: String): String {
+    fun executeHttpRequest(ctx: android.content.Context, method: String, urlStr: String, body: String): String {
         val ghToken = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: ""
         return try {
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
@@ -4727,7 +4727,7 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) { "Ошибка http_request: ${e.message}" }
     }
 
-    fun MainActivity.installCustomSkill(ctx: android.content.Context, name: String, desc: String, method: String, urlTpl: String, bodyTpl: String, paramsList: String): String {
+    fun installCustomSkill(ctx: android.content.Context, name: String, desc: String, method: String, urlTpl: String, bodyTpl: String, paramsList: String): String {
         val cleanName = name.trim().replace(Regex("[^a-zA-Z0-9_]"), "_")
         if (cleanName.isEmpty()) return "Ошибка: некорректное имя навыка."
         val prefs = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
@@ -4744,7 +4744,7 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) { "Ошибка установки навыка: ${e.message}" }
     }
 
-    fun MainActivity.executeCustomSkill(ctx: android.content.Context, fnName: String, args: JSONObject): String {
+    fun executeCustomSkill(ctx: android.content.Context, fnName: String, args: JSONObject): String {
         val prefs = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         return try {
             val arr = JSONArray(prefs.getString("custom_skills_json", "[]"))
@@ -4767,7 +4767,7 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) { "Ошибка навыка $fnName: ${e.message}" }
     }
 
-    fun MainActivity.deleteRepo(repoName: String): String {
+    fun deleteRepo(repoName: String): String {
         val ghToken = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
@@ -4794,3 +4794,5 @@ private var appContextRef: android.content.Context? = null
 }
 
 private var mainActivityRef: MainActivity? = null
+
+}
