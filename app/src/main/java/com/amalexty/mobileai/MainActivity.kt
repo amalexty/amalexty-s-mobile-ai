@@ -250,7 +250,7 @@ class MainActivity : AppCompatActivity() {
 
     fun applyCurrentTheme() {
         try {
-            val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+            val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
             val presetName = prefs.getString("theme_preset", "Midnight Carbon") ?: "Midnight Carbon"
             val preset = themePresets[presetName] ?: themePresets["Midnight Carbon"]!!
             
@@ -283,7 +283,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun showPersonalizationDialog() {
-        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(36, 24, 36, 24)
@@ -515,7 +515,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun performGitRollbackAndRebuild() {
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return
+        val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return
         if (ghToken.isEmpty()) { showKeysDialog(); return }
         val h = "api.github" + ".com"
 
@@ -897,7 +897,7 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) {
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             folderUri = uri
-            getSharedPreferences("prefs", MODE_PRIVATE).edit().putString("folder", uri.toString()).apply()
+            getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).edit().putString("folder", uri.toString()).apply()
             updateStatus()
         }
     }
@@ -933,14 +933,14 @@ class MainActivity : AppCompatActivity() {
                 val sw = java.io.StringWriter()
                 val pw = java.io.PrintWriter(sw)
                 throwable.printStackTrace(pw)
-                getSharedPreferences("prefs", MODE_PRIVATE).edit()
+                getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).edit()
                     .putString("last_crash_log", sw.toString())
                     .apply()
             } catch (_: Exception) {}
             oldHandler?.uncaughtException(thread, throwable)
         }
 
-        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         prefs.getString("folder", null)?.let { folderUri = Uri.parse(it) }
         prefs.getString("last_apk_path", null)?.let {
             val f = File(it)
@@ -1027,7 +1027,7 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 0)
             setOnClickListener { view ->
-                val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+                val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
                 val keepAlive = prefs.getBoolean("keep_alive_background", true)
                 val popup = PopupMenu(this@MainActivity, view)
                 popup.menu.add("🎨 Персонализация и стиль")
@@ -1371,7 +1371,7 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener {
                 currentJob?.cancel()
                 currentJob = null
-                getSharedPreferences("prefs", MODE_PRIVATE).edit()
+                getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).edit()
                     .remove("pending_user_prompt")
                     .putInt("pending_retry_count", 0)
                     .apply()
@@ -1529,7 +1529,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun showProjectsDialog() {
-        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         val projJson = prefs.getString("projects_list", "[\"Основной\"]") ?: "[\"Основной\"]"
         val projects = mutableListOf<String>()
         try {
@@ -1726,7 +1726,7 @@ class MainActivity : AppCompatActivity() {
     fun switchProject(newProjectName: String) {
         saveHistory()
         currentProject = newProjectName
-        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         prefs.edit().putString("current_project", currentProject).apply()
 
         while (history.length() > 0) history.remove(0)
@@ -1826,7 +1826,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun showModelSelectionDialog(targetView: TextView) {
-        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         var routingMode = prefs.getString("model_routing_mode", "auto") ?: "auto"
 
         val box = LinearLayout(this).apply {
@@ -2064,7 +2064,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun showMemoryDialog() {
-        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         val jsonStr = prefs.getString("long_term_memory_$currentProject", null)
             ?: prefs.getString("long_term_memory", "[]") ?: "[]"
         val arr = JSONArray(jsonStr)
@@ -2132,7 +2132,7 @@ class MainActivity : AppCompatActivity() {
 
     fun getMemoryFacts(): List<String> {
         try {
-            val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+            val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
             val jsonStr = prefs.getString("long_term_memory_$currentProject", null)
                 ?: prefs.getString("long_term_memory", "[]") ?: "[]"
             val arr = JSONArray(jsonStr)
@@ -2148,7 +2148,7 @@ class MainActivity : AppCompatActivity() {
 
     fun saveMemory(fact: String): String {
         try {
-            val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+            val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
             val key = "long_term_memory_$currentProject"
             val jsonStr = prefs.getString(key, null) ?: prefs.getString("long_term_memory", "[]") ?: "[]"
             val arr = JSONArray(jsonStr)
@@ -2167,7 +2167,7 @@ class MainActivity : AppCompatActivity() {
 
     fun forgetMemory(keyword: String): String {
         try {
-            val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+            val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
             val key = "long_term_memory_$currentProject"
             val jsonStr = prefs.getString(key, null) ?: prefs.getString("long_term_memory", "[]") ?: "[]"
             val arr = JSONArray(jsonStr)
@@ -2189,7 +2189,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun getFullConstitutionWithMemory(): String {
-        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         val assistantName = prefs.getString("ai_assistant_name", "Джарвис") ?: "Джарвис"
         val personaPreset = prefs.getString("ai_persona_preset", "Строгий инженер (коротко и по делу)") ?: ""
         val customPrompt = prefs.getString("ai_custom_system_prompt", "") ?: ""
@@ -2236,7 +2236,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun listRepoFiles(repoName: String, path: String): String {
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
         try {
@@ -2263,7 +2263,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun readRepoFile(repoName: String, filePath: String): String {
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
         try {
@@ -2284,7 +2284,7 @@ class MainActivity : AppCompatActivity() {
         if (lowMsg.contains("public") || lowMsg.contains("private") || lowMsg.contains("публич") || lowMsg.contains("приват") || lowMsg.contains("visibility")) {
             return "ОШИБКА ИНСТРУМЕНТА: Изменение файла не меняет видимость репозитория! Немедленно вызови инструмент set_repo_visibility(repo_name='$repoName', is_private=false/true)."
         }
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
         try {
@@ -2390,7 +2390,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun triggerRepoBuild(targetRepo: String): String {
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         try {
             val dispatchUrl = URL("https://$h/repos/$targetRepo/actions/workflows/build.yml/dispatches")
@@ -2470,7 +2470,7 @@ class MainActivity : AppCompatActivity() {
 
     fun promptApkInstall(apkFile: File, title: String) {
         lastDownloadedApk = apkFile
-        getSharedPreferences("prefs", MODE_PRIVATE).edit().putString("last_apk_path", apkFile.absolutePath).apply()
+        getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).edit().putString("last_apk_path", apkFile.absolutePath).apply()
 
         val uri = FileProvider.getUriForFile(this, "$packageName.provider", apkFile)
         val installIntent = Intent(Intent.ACTION_VIEW).apply {
@@ -2591,7 +2591,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun saveTraffic() {
-        getSharedPreferences("prefs", MODE_PRIVATE).edit()
+        getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).edit()
             .putLong("tr_ai_bytes", trafficAiBytes)
             .putInt("tr_ai_reqs", trafficAiRequests)
             .putLong("tr_gh_bytes", trafficGhBytes)
@@ -2793,7 +2793,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun showKeysDialog() {
-        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(36, 24, 36, 24); setBackgroundColor(0xFF1B1B1D.toInt()) }
         val edGemini = EditText(this).apply { 
             setText(prefs.getString("api_key", ""))
@@ -2857,7 +2857,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun getLatestBuildError(repoName: String): String {
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return ""
+        val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return ""
         val h = "api.github" + ".com"
         try {
             val conn = (URL("https://$h/repos/amalexty/$repoName/actions/runs?per_page=1").openConnection() as HttpURLConnection).apply {
@@ -2914,7 +2914,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun downloadAndInstallUpdate() {
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return
+        val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return
         if (ghToken.isEmpty()) { showKeysDialog(); return }
         val h = "api.github" + ".com"
         appendMessage("Система", "Проверка обновлений на GitHub...", false, null, null)
@@ -3028,7 +3028,7 @@ class MainActivity : AppCompatActivity() {
     fun smartAutoRepair(errLog: String) {
         scope.launch(Dispatchers.IO) {
             try {
-                val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+                val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
                 val apiKey = prefs.getString("api_key", "") ?: ""
                 if (apiKey.isEmpty()) return@launch
 
@@ -3132,7 +3132,7 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {}
 
             try {
-                val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return@launch
+                val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return@launch
                 if (ghToken.isEmpty()) return@launch
                 val h = "api.github" + ".com"
 
@@ -3288,14 +3288,14 @@ class MainActivity : AppCompatActivity() {
                                 }
 
                                 try {
-                                    val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+                                    val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
                                     val apiKey = prefs.getString("api_key", "") ?: ""
                                     if (apiKey.isNotEmpty()) {
                                         val code = readSelfCode("app/src/main/java/com/amalexty/mobileai/MainActivity.kt")
                                         val repairPrompt = "Исправь ошибку компиляции в исходном коде MainActivity.kt приложения:\nОшибка:\n$errLog\n\nКод:\n$code\n\nВызови patch_self_code с исправленным фрагментом кода."
                                         history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", repairPrompt))))
                                         val res = callGeminiWithKeyPool(apiKey)
-                                        val usedModel = res.optString("modelVersion", "").ifEmpty { getSharedPreferences("prefs", MODE_PRIVATE).getString("gemini_model", "auto") ?: "auto" }
+                                        val usedModel = res.optString("modelVersion", "").ifEmpty { getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gemini_model", "auto") ?: "auto" }
                     val cleanUsedModel = usedModel.replace("models/", "").replace("gemini-", "").replace("-flash", "f").replace("-preview", "p")
                     runOnUiThread {
                         if (::modelMeter.isInitialized) {
@@ -3340,7 +3340,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun readSelfCode(path: String, searchQuery: String? = null, startLine: Int? = null, endLine: Int? = null): String {
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val conn = (ghApi("contents/$path").openConnection() as HttpURLConnection).apply {
             setRequestProperty("Authorization", "Bearer $ghToken")
             setRequestProperty("Accept", "application/vnd.github.raw+json")
@@ -3390,7 +3390,7 @@ class MainActivity : AppCompatActivity() {
             return "Нарушен баланс фигурных скобок, отмена отправки"
         }
 
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
 
         // Железная блокировка новых коммитов до получения зелёной галочки
@@ -3576,7 +3576,7 @@ class MainActivity : AppCompatActivity() {
         if (checkLower.contains("mainactivity") || checkLower.contains("patch_self_code") || checkLower.contains("read_self_code") || checkLower.contains("self_code") || checkLower.contains("код прилож")) {
             return "ОШИБКА: Вызов run_parallel_agents запрещён при редактировании MainActivity.kt (превышает лимит 250 000 токенов/мин). Используй напрямую read_self_code и patch_self_code в одиночном режиме!"
         }
-        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         val apiKeyRaw = prefs.getString("api_key", "") ?: ""
         if (apiKeyRaw.isEmpty()) return "Нет API ключа"
         val keys = apiKeyRaw.split(Regex("[,\\n]+")).map { it.trim() }.filter { it.isNotEmpty() }
@@ -3627,7 +3627,7 @@ class MainActivity : AppCompatActivity() {
 
                                 try {
                                     val res = callGeminiDirect(assignedKey, subHistory, workerSystemInstruction, model)
-                                    val usedModel = res.optString("modelVersion", "").ifEmpty { getSharedPreferences("prefs", MODE_PRIVATE).getString("gemini_model", "auto") ?: "auto" }
+                                    val usedModel = res.optString("modelVersion", "").ifEmpty { getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gemini_model", "auto") ?: "auto" }
                     val cleanUsedModel = usedModel.replace("models/", "").replace("gemini-", "").replace("-flash", "f").replace("-preview", "p")
                     runOnUiThread {
                         if (::modelMeter.isInitialized) {
@@ -3741,12 +3741,12 @@ class MainActivity : AppCompatActivity() {
     var lastUserMime: String? = null
 
     fun getApiKeysList(): List<String> {
-        val raw = getSharedPreferences("prefs", MODE_PRIVATE).getString("api_key", "") ?: ""
+        val raw = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("api_key", "") ?: ""
         return raw.split(",", "\n", ";").map { it.trim() }.filter { it.isNotEmpty() }
     }
 
     fun getModelForRole(roleName: String): String {
-        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         val mode = prefs.getString("model_routing_mode", "auto") ?: "auto"
         if (mode == "single") {
             return prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
@@ -3770,7 +3770,7 @@ class MainActivity : AppCompatActivity() {
         val keys = getApiKeysList().ifEmpty { listOfNotNull(rawKeyOrNull).filter { it.isNotEmpty() } }
         if (keys.isEmpty()) throw Exception("Не указан Gemini API Key")
 
-        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         val routingMode = prefs.getString("model_routing_mode", "auto") ?: "auto"
         val defaultSmartModel = if (routingMode == "auto") "gemini-3.8-flash" else (prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash")
         val currentModel = customModel ?: defaultSmartModel
@@ -3906,7 +3906,7 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "run_parallel_agents").put("description", "Запуск параллельных подагентов").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("tasks_json", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("tasks_json"))))
             .put(JSONObject().put("name", "send_notification").put("description", "Отправить системное Push-уведомление Android со звуком и вибро").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("title", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("title").put("message"))))
 
-        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         val rMode = prefs.getString("model_routing_mode", "auto") ?: "auto"
         val defM = if (rMode == "auto") "gemini-3.8-flash" else (prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash")
         val modelName = overrideModel ?: defM
@@ -3942,7 +3942,7 @@ class MainActivity : AppCompatActivity() {
                 for (file in draftCreatedFiles) {
                     if (file.exists()) file.delete()
                 }
-                val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
+                val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: ""
                 val h = "api.github" + ".com"
                 for ((rKey, initialSha) in draftInitialShas) {
                     try {
@@ -3988,7 +3988,7 @@ class MainActivity : AppCompatActivity() {
         attachmentLabel.visibility = View.GONE
         
         // Сохраняем pending prompt на случай вылета
-        getSharedPreferences("prefs", MODE_PRIVATE).edit()
+        getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).edit()
             .putString("pending_user_prompt", text)
             .putInt("pending_retry_count", 0)
             .apply()
@@ -4036,7 +4036,7 @@ class MainActivity : AppCompatActivity() {
                 var keepGoing = true
                 while (keepGoing) {
                     val res = withContext(Dispatchers.IO) { callGeminiWithKeyPool() }
-                    val usedModel = res.optString("modelVersion", "").ifEmpty { getSharedPreferences("prefs", MODE_PRIVATE).getString("gemini_model", "auto") ?: "auto" }
+                    val usedModel = res.optString("modelVersion", "").ifEmpty { getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gemini_model", "auto") ?: "auto" }
                     val cleanUsedModel = usedModel.replace("models/", "").replace("gemini-", "").replace("-flash", "f").replace("-preview", "p")
                     runOnUiThread {
                         if (::modelMeter.isInitialized) {
@@ -4082,7 +4082,7 @@ class MainActivity : AppCompatActivity() {
                                         val targetRepo = repo
                                         if (!draftInitialShas.containsKey(targetRepo)) {
                                             try {
-                                                val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
+                                                val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: ""
                                                 val h = "api.github" + ".com"
                                                 val conn = (URL("https://$h/repos/$targetRepo/git/refs/heads/main").openConnection() as HttpURLConnection).apply {
                                                     setRequestProperty("Authorization", "Bearer $ghToken")
@@ -4100,7 +4100,7 @@ class MainActivity : AppCompatActivity() {
                                         val targetRepo = repo
                                         if (!draftInitialShas.containsKey(targetRepo)) {
                                             try {
-                                                val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
+                                                val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: ""
                                                 val h = "api.github" + ".com"
                                                 val conn = (URL("https://$h/repos/$targetRepo/git/refs/heads/main").openConnection() as HttpURLConnection).apply {
                                                     setRequestProperty("Authorization", "Bearer $ghToken")
@@ -4119,7 +4119,7 @@ class MainActivity : AppCompatActivity() {
                                         val targetRepo = if (rName.contains("/")) rName else "amalexty/$rName"
                                         if (!draftInitialShas.containsKey(targetRepo)) {
                                             try {
-                                                val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
+                                                val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: ""
                                                 val h = "api.github" + ".com"
                                                 val conn = (URL("https://$h/repos/$targetRepo/git/refs/heads/main").openConnection() as HttpURLConnection).apply {
                                                     setRequestProperty("Authorization", "Bearer $ghToken")
@@ -4192,7 +4192,7 @@ class MainActivity : AppCompatActivity() {
                     keepGoing = hasCall
                 }
                 // Успешное завершение задачи — очищаем pending prompt
-                getSharedPreferences("prefs", MODE_PRIVATE).edit()
+                getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).edit()
                     .remove("pending_user_prompt")
                     .remove("pending_retry_count")
                     .apply()
@@ -4201,7 +4201,7 @@ class MainActivity : AppCompatActivity() {
                 lastCancelledPrompt = text
                 withContext(NonCancellable + Dispatchers.IO) {
                     try {
-                        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: ""
+                        val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: ""
                         val h = "api.github" + ".com"
                         for ((rKey, _) in draftInitialShas) {
                             try {
@@ -4268,7 +4268,7 @@ class MainActivity : AppCompatActivity() {
 
     fun MainActivity.saveHistory() {
         try {
-            getSharedPreferences("prefs", MODE_PRIVATE).edit()
+            getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).edit()
                 .putString("chat_history_$currentProject", history.toString())
                 .putString("chat_history", history.toString())
                 .apply()
@@ -4304,7 +4304,7 @@ class MainActivity : AppCompatActivity() {
             .put(JSONObject().put("name", "install_latest_apk").put("description", "Открывает системный установщик для последнего скачанного APK-файла").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject())))
             .put(JSONObject().put("name", "send_notification").put("description", "Отправить системное Push-уведомление Android").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("title", JSONObject().put("type", "STRING")).put("message", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("title").put("message"))))
 
-        val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+        val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         val rMode = prefs.getString("model_routing_mode", "auto") ?: "auto"
         val defM = if (rMode == "auto") "gemini-3.8-flash" else (prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash")
         val modelName = overrideModel ?: defM
@@ -4396,7 +4396,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun MainActivity.buildExternalApk(repoName: String, filesJsonStr: String): String {
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         
         try {
