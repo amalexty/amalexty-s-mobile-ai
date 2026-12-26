@@ -47,7 +47,7 @@ import java.net.URLEncoder
 import java.util.zip.ZipInputStream
 
 class MainActivity : AppCompatActivity() {
-    private var isAppInForeground = true
+    var isAppInForeground = true
 
     override fun onResume() {
         super.onResume()
@@ -63,10 +63,10 @@ class MainActivity : AppCompatActivity() {
         override fun onBind(intent: Intent?): android.os.IBinder? = null
 
         companion object {
-            private var instance: AgentKeepAliveService? = null
+            var instance: AgentKeepAliveService? = null
             val appAgentScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-            private var wakeLock: android.os.PowerManager.WakeLock? = null
-            private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
+            var wakeLock: android.os.PowerManager.WakeLock? = null
+            var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
 
             fun acquireLocks(context: Context) {
                 try {
@@ -174,38 +174,38 @@ class MainActivity : AppCompatActivity() {
             super.onDestroy()
         }
     }
-    private var folderUri: Uri? = null
-    private val history = JSONArray()
-    private var currentProject = "Основной"
-    private var lastDownloadedApk: File? = null
-    private var isBuildInProgressOrBroken = false
+    var folderUri: Uri? = null
+    val history = JSONArray()
+    var currentProject = "Основной"
+    var lastDownloadedApk: File? = null
+    var isBuildInProgressOrBroken = false
     
-    private var hasCancelledDraft = false
-    private var draftInitialShas = mutableMapOf<String, String>()
-    private var draftCreatedFiles = mutableListOf<File>()
-    private var lastCancelledPrompt = ""
+    var hasCancelledDraft = false
+    var draftInitialShas = mutableMapOf<String, String>()
+    var draftCreatedFiles = mutableListOf<File>()
+    var lastCancelledPrompt = ""
     
-    private lateinit var messagesContainer: LinearLayout
-    private lateinit var scrollView: ScrollView
-    private lateinit var inputEdit: EditText
-    private lateinit var webView: WebView
-    private lateinit var statusLabel: TextView
-    private lateinit var attachmentLabel: TextView
+    lateinit var messagesContainer: LinearLayout
+    lateinit var scrollView: ScrollView
+    lateinit var inputEdit: EditText
+    lateinit var webView: WebView
+    lateinit var statusLabel: TextView
+    lateinit var attachmentLabel: TextView
     lateinit var buildStatusMeter: TextView
     lateinit var modelMeter: TextView
-    private lateinit var btnSend: Button
+    lateinit var btnSend: Button
     
-    private var attachedFileUri: Uri? = null
-    private var attachedFileName: String? = null
-    private var attachedMimeType: String? = null
+    var attachedFileUri: Uri? = null
+    var attachedFileName: String? = null
+    var attachedMimeType: String? = null
 
-    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private val repo = "amalexty/amalexty-s-mobile-ai"
-    private var currentJob: Job? = null
-    private var watchJob: Job? = null
-    private var wakeLock: android.os.PowerManager.WakeLock? = null
+    val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    val repo = "amalexty/amalexty-s-mobile-ai"
+    var currentJob: Job? = null
+    var watchJob: Job? = null
+    var wakeLock: android.os.PowerManager.WakeLock? = null
 
-    private fun acquireWakeLock() {
+    fun acquireWakeLock() {
         try {
             if (wakeLock == null) {
                 val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
@@ -217,7 +217,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    private fun releaseWakeLock() {
+    fun releaseWakeLock() {
         try {
             if (wakeLock?.isHeld == true) {
                 wakeLock?.release()
@@ -225,8 +225,8 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    private var liveStatusContainer: LinearLayout? = null
-    private var liveStatusText: TextView? = null
+    var liveStatusContainer: LinearLayout? = null
+    var liveStatusText: TextView? = null
 
     // ThemeEngine & Personalization
     data class ThemePreset(
@@ -239,7 +239,7 @@ class MainActivity : AppCompatActivity() {
         val textColor: Int
     )
 
-    private val themePresets = mapOf(
+    val themePresets = mapOf(
         "Midnight Carbon" to ThemePreset("Midnight Carbon", 0xFF0E1117.toInt(), 0xFF161B22.toInt(), 0xFF3B82F6.toInt(), 0xFF1F2937.toInt(), 0xFF111827.toInt(), 0xFFF3F4F6.toInt()),
         "AMOLED Pure Black" to ThemePreset("AMOLED Pure Black", 0xFF000000.toInt(), 0xFF0D1117.toInt(), 0xFF10B981.toInt(), 0xFF161B22.toInt(), 0xFF0A0F1D.toInt(), 0xFFFFFFFF.toInt()),
         "Cyberpunk Neon" to ThemePreset("Cyberpunk Neon", 0xFF120D24.toInt(), 0xFF1A1333.toInt(), 0xFFA855F7.toInt(), 0xFF2D1B4E.toInt(), 0xFF1E1138.toInt(), 0xFFFCE7F3.toInt()),
@@ -248,7 +248,7 @@ class MainActivity : AppCompatActivity() {
         "Light Frost" to ThemePreset("Light Frost", 0xFFF3F4F6.toInt(), 0xFFE5E7EB.toInt(), 0xFF2563EB.toInt(), 0xFFDBEAFE.toInt(), 0xFFFFFFFF.toInt(), 0xFF111827.toInt())
     )
 
-    private fun applyCurrentTheme() {
+    fun applyCurrentTheme() {
         try {
             val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
             val presetName = prefs.getString("theme_preset", "Midnight Carbon") ?: "Midnight Carbon"
@@ -282,7 +282,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    private fun showPersonalizationDialog() {
+    fun showPersonalizationDialog() {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -388,7 +388,7 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-    private fun smartCleanCache(manual: Boolean = false) {
+    fun smartCleanCache(manual: Boolean = false) {
         scope.launch(Dispatchers.IO) {
             try {
                 val files = cacheDir.listFiles() ?: return@launch
@@ -436,7 +436,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun rollbackLastUpdate() {
+    fun rollbackLastUpdate() {
         val backupFile = File(cacheDir, "rollback_backup.apk")
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -514,7 +514,7 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun performGitRollbackAndRebuild() {
+    fun performGitRollbackAndRebuild() {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return
         if (ghToken.isEmpty()) { showKeysDialog(); return }
         val h = "api.github" + ".com"
@@ -586,7 +586,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showThinkingBubble(initialStatus: String) {
+    fun showThinkingBubble(initialStatus: String) {
         runOnUiThread {
             if (liveStatusContainer != null && liveStatusText != null) {
                 liveStatusText?.setText(initialStatus)
@@ -640,13 +640,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateThinkingBubble(status: String) {
+    fun updateThinkingBubble(status: String) {
         runOnUiThread {
             liveStatusText?.setText(status)
         }
     }
 
-    private fun hideThinkingBubble() {
+    fun hideThinkingBubble() {
         runOnUiThread {
             if (liveStatusContainer != null) {
                 messagesContainer.removeView(liveStatusContainer)
@@ -660,17 +660,17 @@ class MainActivity : AppCompatActivity() {
     }
     
     // Категории сетевого трафика
-    private var trafficAiBytes = 0L
-    private var trafficAiRequests = 0
-    private var trafficGhBytes = 0L
-    private var trafficGhRequests = 0
-    private var trafficMediaBytes = 0L
-    private var trafficMediaRequests = 0
+    var trafficAiBytes = 0L
+    var trafficAiRequests = 0
+    var trafficGhBytes = 0L
+    var trafficGhRequests = 0
+    var trafficMediaBytes = 0L
+    var trafficMediaRequests = 0
 
-    private val allTasks = mutableListOf<JSONObject>()
-    private lateinit var tasksContainer: LinearLayout
+    val allTasks = mutableListOf<JSONObject>()
+    lateinit var tasksContainer: LinearLayout
 
-    private fun addTaskToQueue(prompt: String) {
+    fun addTaskToQueue(prompt: String) {
         val taskObj = JSONObject()
             .put("id", System.currentTimeMillis())
             .put("prompt", prompt)
@@ -681,7 +681,7 @@ class MainActivity : AppCompatActivity() {
         renderTasksQueue()
     }
 
-    private fun renderTasksQueue() {
+    fun renderTasksQueue() {
         runOnUiThread {
             if (!::tasksContainer.isInitialized) return@runOnUiThread
             tasksContainer.removeAllViews()
@@ -841,7 +841,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun JSONObject.optoptBoolean(key: String, fallback: Boolean): Boolean {
+    fun JSONObject.optoptBoolean(key: String, fallback: Boolean): Boolean {
         return try {
             this.optBoolean(key, fallback)
         } catch (_: Exception) {
@@ -849,7 +849,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun rollbackTask(taskId: Long) {
+    fun rollbackTask(taskId: Long) {
         for (i in 0 until allTasks.size) {
             val t = allTasks.getOrNull(i)
             if (t != null && t.optLong("id") == taskId) {
@@ -867,9 +867,9 @@ class MainActivity : AppCompatActivity() {
         renderTasksQueue()
     }
 
-    private lateinit var trafficMeter: TextView
+    lateinit var trafficMeter: TextView
 
-    private val AGENT_CONSTITUTION = """Ты — автономный ИИ-суперагент и разработчик внутри Android-приложения Mobile AI (репозиторий amalexty/amalexty-s-mobile-ai).
+    val AGENT_CONSTITUTION = """Ты — автономный ИИ-суперагент и разработчик внутри Android-приложения Mobile AI (репозиторий amalexty/amalexty-s-mobile-ai).
 
 ЖЕЛЕЗНЫЕ ПРАВИЛА (НАРУШЕНИЕ ЗАПРЕЩЕНО):
 1. ЧЕСТНОСТЬ ПРЕВЫШЕ ВСЕГО: Никогда не пиши «Я сделал / обновил / сделал публичным», если ты НЕ вызвал соответствующий инструмент и не получил от него ответ с подтверждением успеха. Если нужного инструмента нет — честно скажи об этом.
@@ -889,11 +889,11 @@ class MainActivity : AppCompatActivity() {
    - Редактируй Kotlin-код (patch_self_code) ТОЛЬКО для нативных функций Android (UI, сервисы, Intent).
 6. САМОЛЕЧЕНИЕ: Если сборка упала — вызови get_latest_build_error, назови точную причину из лога и исправь код."""
 
-    private val requestPermissionLauncher = registerForActivityResult(
+    val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ -> }
 
-    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             folderUri = uri
@@ -902,7 +902,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private val pickFileLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val pickFileLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             attachedFileUri = uri
             attachedMimeType = contentResolver.getType(uri) ?: "application/octet-stream"
@@ -912,14 +912,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-        private var thinkingStartTime: Long = 0L
-    private var thinkingSeconds: Int = 0
-    private var thinkingAnimator: android.animation.ObjectAnimator? = null
-    private var thinkingStatusText: TextView? = null
-    private var thinkingTimerText: TextView? = null
-    private var thinkingBubbleView: View? = null
-    private var liveStatusView: TextView? = null
-    private var thinkingTimerJob: kotlinx.coroutines.Job? = null
+        var thinkingStartTime: Long = 0L
+    var thinkingSeconds: Int = 0
+    var thinkingAnimator: android.animation.ObjectAnimator? = null
+    var thinkingStatusText: TextView? = null
+    var thinkingTimerText: TextView? = null
+    var thinkingBubbleView: View? = null
+    var liveStatusView: TextView? = null
+    var thinkingTimerJob: kotlinx.coroutines.Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -1464,7 +1464,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun sendNotification(title: String, message: String): String {
+    fun sendNotification(title: String, message: String): String {
         try {
             val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -1504,7 +1504,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun cleanupActionBubbles() {
+    fun cleanupActionBubbles() {
         runOnUiThread {
             try {
                 val toRemove = mutableListOf<View>()
@@ -1528,7 +1528,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showProjectsDialog() {
+    fun showProjectsDialog() {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val projJson = prefs.getString("projects_list", "[\"Основной\"]") ?: "[\"Основной\"]"
         val projects = mutableListOf<String>()
@@ -1723,7 +1723,7 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun switchProject(newProjectName: String) {
+    fun switchProject(newProjectName: String) {
         saveHistory()
         currentProject = newProjectName
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
@@ -1760,7 +1760,7 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "Переключено на проект: $currentProject", Toast.LENGTH_SHORT).show()
     }
 
-    private fun showTrafficDialog() {
+    fun showTrafficDialog() {
         fun formatB(b: Long): String {
             return if (b < 1024 * 1024) String.format("%.1f КБ", b / 1024.0)
             else String.format("%.2f МБ", b / (1024.0 * 1024.0))
@@ -1825,7 +1825,7 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun showModelSelectionDialog(targetView: TextView) {
+    fun showModelSelectionDialog(targetView: TextView) {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         var routingMode = prefs.getString("model_routing_mode", "auto") ?: "auto"
 
@@ -2063,7 +2063,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showMemoryDialog() {
+    fun showMemoryDialog() {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val jsonStr = prefs.getString("long_term_memory_$currentProject", null)
             ?: prefs.getString("long_term_memory", "[]") ?: "[]"
@@ -2130,7 +2130,7 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun getMemoryFacts(): List<String> {
+    fun getMemoryFacts(): List<String> {
         try {
             val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
             val jsonStr = prefs.getString("long_term_memory_$currentProject", null)
@@ -2146,7 +2146,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun saveMemory(fact: String): String {
+    fun saveMemory(fact: String): String {
         try {
             val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
             val key = "long_term_memory_$currentProject"
@@ -2165,7 +2165,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun forgetMemory(keyword: String): String {
+    fun forgetMemory(keyword: String): String {
         try {
             val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
             val key = "long_term_memory_$currentProject"
@@ -2213,7 +2213,7 @@ class MainActivity : AppCompatActivity() {
         return sb.toString()
     }
 
-    private fun patchSelfCode(path: String, oldSnippet: String, newSnippet: String, commitMsg: String): String {
+    fun patchSelfCode(path: String, oldSnippet: String, newSnippet: String, commitMsg: String): String {
         // Проверка баланса фигурных скобок
         val currentCode = readSelfCode(path)
         if (currentCode.startsWith("Ошибка")) return currentCode
@@ -2235,7 +2235,7 @@ class MainActivity : AppCompatActivity() {
         return res
     }
 
-    private fun listRepoFiles(repoName: String, path: String): String {
+    fun listRepoFiles(repoName: String, path: String): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
@@ -2262,7 +2262,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun readRepoFile(repoName: String, filePath: String): String {
+    fun readRepoFile(repoName: String, filePath: String): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
@@ -2389,7 +2389,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun triggerRepoBuild(targetRepo: String): String {
+    fun triggerRepoBuild(targetRepo: String): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         try {
@@ -2436,7 +2436,7 @@ class MainActivity : AppCompatActivity() {
         return "Не удалось запустить workflow автоматически."
     }
 
-    private fun compressHistoryIfNeeded() {
+    fun compressHistoryIfNeeded() {
         if (history.length() > 16) {
             val summaryParts = mutableListOf<String>()
             val remainingHistory = JSONArray()
@@ -2468,7 +2468,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun promptApkInstall(apkFile: File, title: String) {
+    fun promptApkInstall(apkFile: File, title: String) {
         lastDownloadedApk = apkFile
         getSharedPreferences("prefs", MODE_PRIVATE).edit().putString("last_apk_path", apkFile.absolutePath).apply()
 
@@ -2486,7 +2486,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun openApp(appName: String): String {
+    fun openApp(appName: String): String {
         try {
             val pm = packageManager
             val packages = pm.getInstalledApplications(0)
@@ -2507,7 +2507,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun dialPhone(phoneNumber: String): String {
+    fun dialPhone(phoneNumber: String): String {
         try {
             val cleanNumber = phoneNumber.filter { it.isDigit() || it == '+' }
             val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$cleanNumber")).apply {
@@ -2520,7 +2520,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setSystemAlarm(hour: Int, minutes: Int, message: String): String {
+    fun setSystemAlarm(hour: Int, minutes: Int, message: String): String {
         try {
             val intent = Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
                 putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, message.ifEmpty { "Будильник от Mobile AI" })
@@ -2536,7 +2536,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun createNotificationChannel() {
+    fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val name = "Обновления"
             val descriptionText = "Уведомления о готовности новых версий APK"
@@ -2549,7 +2549,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setSendButtonState(isRunning: Boolean) {
+    fun setSendButtonState(isRunning: Boolean) {
         val bg = btnSend.background as? GradientDrawable
         if (isRunning) {
             btnSend.setText("➤")
@@ -2561,12 +2561,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateStatus() {
+    fun updateStatus() {
         val fName = folderUri?.let { DocumentFile.fromTreeUri(this, it)?.name } ?: "Папка не выбрана"
         statusLabel.setText("📁 $currentProject | $fName")
     }
 
-    private fun addAiTraffic(bytes: Long) {
+    fun addAiTraffic(bytes: Long) {
         if (bytes <= 0) return
         trafficAiBytes += bytes
         trafficAiRequests++
@@ -2574,7 +2574,7 @@ class MainActivity : AppCompatActivity() {
         updateTrafficDisplay()
     }
 
-    private fun addGhTraffic(bytes: Long) {
+    fun addGhTraffic(bytes: Long) {
         if (bytes <= 0) return
         trafficGhBytes += bytes
         trafficGhRequests++
@@ -2582,7 +2582,7 @@ class MainActivity : AppCompatActivity() {
         updateTrafficDisplay()
     }
 
-    private fun addMediaTraffic(bytes: Long) {
+    fun addMediaTraffic(bytes: Long) {
         if (bytes <= 0) return
         trafficMediaBytes += bytes
         trafficMediaRequests++
@@ -2590,7 +2590,7 @@ class MainActivity : AppCompatActivity() {
         updateTrafficDisplay()
     }
 
-    private fun saveTraffic() {
+    fun saveTraffic() {
         getSharedPreferences("prefs", MODE_PRIVATE).edit()
             .putLong("tr_ai_bytes", trafficAiBytes)
             .putInt("tr_ai_reqs", trafficAiRequests)
@@ -2601,7 +2601,7 @@ class MainActivity : AppCompatActivity() {
             .apply()
     }
 
-    private fun updateTrafficDisplay() {
+    fun updateTrafficDisplay() {
         val total = trafficAiBytes + trafficGhBytes + trafficMediaBytes
         val text = if (total < 1024 * 1024) {
             String.format("⚡ Трафик: %.1f КБ", total / 1024.0)
@@ -2613,7 +2613,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun appendMessage(sender: String, text: String, isUser: Boolean, mediaUri: Uri?, mimeType: String?): View {
+    fun appendMessage(sender: String, text: String, isUser: Boolean, mediaUri: Uri?, mimeType: String?): View {
         val msgWrapper = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -2792,7 +2792,7 @@ class MainActivity : AppCompatActivity() {
         return msgWrapper
     }
 
-    private fun showKeysDialog() {
+    fun showKeysDialog() {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(36, 24, 36, 24); setBackgroundColor(0xFF1B1B1D.toInt()) }
         val edGemini = EditText(this).apply { 
@@ -2812,7 +2812,7 @@ class MainActivity : AppCompatActivity() {
             }.setNegativeButton("Отмена", null).show()
     }
 
-    private fun togglePreview() {
+    fun togglePreview() {
         if (webView.visibility == View.VISIBLE) {
             webView.visibility = View.GONE; scrollView.visibility = View.VISIBLE; return
         }
@@ -2851,12 +2851,12 @@ class MainActivity : AppCompatActivity() {
         scrollView.visibility = View.GONE; webView.visibility = View.VISIBLE
     }
 
-    private fun ghApi(endpoint: String): URL {
+    fun ghApi(endpoint: String): URL {
         val h = "api.github" + ".com"
         return URL("https://$h/repos/$repo/$endpoint")
     }
 
-    private fun getLatestBuildError(repoName: String): String {
+    fun getLatestBuildError(repoName: String): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return ""
         val h = "api.github" + ".com"
         try {
@@ -2913,7 +2913,7 @@ class MainActivity : AppCompatActivity() {
         return ""
     }
 
-    private fun downloadAndInstallUpdate() {
+    fun downloadAndInstallUpdate() {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return
         if (ghToken.isEmpty()) { showKeysDialog(); return }
         val h = "api.github" + ".com"
@@ -3021,11 +3021,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private var lastCheckedRunId = 0L
-    private var lastErrorSignature = ""
-    private var sameErrorAttempts = 0
+    var lastCheckedRunId = 0L
+    var lastErrorSignature = ""
+    var sameErrorAttempts = 0
 
-    private fun smartAutoRepair(errLog: String) {
+    fun smartAutoRepair(errLog: String) {
         scope.launch(Dispatchers.IO) {
             try {
                 val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
@@ -3057,7 +3057,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun validateKotlinBeforePush(code: String): String? {
+    fun validateKotlinBeforePush(code: String): String? {
         if (!code.contains("patchSelfCode") && !code.contains("patch_self_code")) {
             // Допускаем наличие или отсутствие в зависимости от вызова, но критические функции проверяем
         }
@@ -3074,11 +3074,11 @@ class MainActivity : AppCompatActivity() {
         return null
     }
 
-    private fun watch_github_build() {
+    fun watch_github_build() {
         watchBuildAndInstall()
     }
 
-    private fun applyModernButton(btn: Button, styleType: String) {
+    fun applyModernButton(btn: Button, styleType: String) {
         val gd = GradientDrawable()
         gd.shape = GradientDrawable.RECTANGLE
         gd.cornerRadius = 24f
@@ -3114,7 +3114,7 @@ class MainActivity : AppCompatActivity() {
         btn.isFocusable = true
     }
 
-    private fun watchBuildAndInstall() {
+    fun watchBuildAndInstall() {
         val keepAliveIntent = Intent(this, AgentKeepAliveService::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(keepAliveIntent)
@@ -3339,7 +3339,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun readSelfCode(path: String, searchQuery: String? = null, startLine: Int? = null, endLine: Int? = null): String {
+    fun readSelfCode(path: String, searchQuery: String? = null, startLine: Int? = null, endLine: Int? = null): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val conn = (ghApi("contents/$path").openConnection() as HttpURLConnection).apply {
             setRequestProperty("Authorization", "Bearer $ghToken")
@@ -3382,7 +3382,7 @@ class MainActivity : AppCompatActivity() {
         return fullContent
     }
 
-    private fun updateSelfCode(path: String, newContent: String, commitMsg: String): String {
+    fun updateSelfCode(path: String, newContent: String, commitMsg: String): String {
         // Проверка баланса фигурных скобок
         val openCount = newContent.count { it == '{' }
         val closeCount = newContent.count { it == '}' }
@@ -3466,18 +3466,18 @@ class MainActivity : AppCompatActivity() {
         return "Турбо-обновление отправлено."
     }
 
-    private fun listFiles(): String {
+    fun listFiles(): String {
         val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
         return dir.listFiles().mapNotNull { it.name }.joinToString(", ")
     }
 
-    private fun readFile(name: String): String {
+    fun readFile(name: String): String {
         val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
         val file = dir.findFile(name) ?: return "Файл не найден"
         return contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { it.readText() } ?: ""
     }
 
-    private fun writeFile(name: String, content: String): String {
+    fun writeFile(name: String, content: String): String {
         val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
         dir.findFile(name)?.delete()
         val f = dir.createFile("application/octet-stream", name) ?: return "Ошибка записи"
@@ -3493,7 +3493,7 @@ class MainActivity : AppCompatActivity() {
         return "Файл $name сохранен."
     }
 
-    private fun searchLocalFiles(query: String): String {
+    fun searchLocalFiles(query: String): String {
         val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
         val results = mutableListOf<String>()
         dir.listFiles().forEach { file ->
@@ -3512,7 +3512,7 @@ class MainActivity : AppCompatActivity() {
         return if (results.isEmpty()) "Ничего не найдено" else results.joinToString(", ")
     }
 
-    private fun fetchWebpage(urlStr: String): String {
+    fun fetchWebpage(urlStr: String): String {
         try {
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 5000
@@ -3524,7 +3524,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun downloadImageFromWeb(queryOrUrl: String, filename: String): String {
+    fun downloadImageFromWeb(queryOrUrl: String, filename: String): String {
         val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
         try {
             val imgUrlStr = if (queryOrUrl.startsWith("http://") || queryOrUrl.startsWith("https://")) {
@@ -3735,17 +3735,17 @@ class MainActivity : AppCompatActivity() {
         return resultStr
     }
 
-    private var keyPoolIndex = 0
-    private var lastUserText = ""
-    private var lastUserUri: Uri? = null
-    private var lastUserMime: String? = null
+    var keyPoolIndex = 0
+    var lastUserText = ""
+    var lastUserUri: Uri? = null
+    var lastUserMime: String? = null
 
-    private fun getApiKeysList(): List<String> {
+    fun getApiKeysList(): List<String> {
         val raw = getSharedPreferences("prefs", MODE_PRIVATE).getString("api_key", "") ?: ""
         return raw.split(",", "\n", ";").map { it.trim() }.filter { it.isNotEmpty() }
     }
 
-    private fun getModelForRole(roleName: String): String {
+    fun getModelForRole(roleName: String): String {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val mode = prefs.getString("model_routing_mode", "auto") ?: "auto"
         if (mode == "single") {
@@ -3833,7 +3833,7 @@ class MainActivity : AppCompatActivity() {
         throw Exception(report)
     }
 
-    private fun pruneToolOutputs(rawHistory: JSONArray): JSONArray {
+    fun pruneToolOutputs(rawHistory: JSONArray): JSONArray {
         val pruned = JSONArray()
         for (i in 0 until rawHistory.length()) {
             val item = rawHistory.getJSONObject(i)
@@ -3875,7 +3875,7 @@ class MainActivity : AppCompatActivity() {
         return pruned
     }
 
-    private fun callGeminiFull(apiKey: String, overrideModel: String? = null): JSONObject {
+    fun callGeminiFull(apiKey: String, overrideModel: String? = null): JSONObject {
         val decls = JSONArray()
             .put(JSONObject().put("name", "http_request").put("description", "Выполнить HTTP/REST API запрос (для github.com токен подставляется автоматически)").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("method", JSONObject().put("type", "STRING")).put("url", JSONObject().put("type", "STRING")).put("body", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("method").put("url"))))
             .put(JSONObject().put("name", "install_skill").put("description", "Установить новый постоянный API-инструмент. В url_template и body_template используй {arg}.").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("name", JSONObject().put("type", "STRING")).put("description", JSONObject().put("type", "STRING")).put("method", JSONObject().put("type", "STRING")).put("url_template", JSONObject().put("type", "STRING")).put("body_template", JSONObject().put("type", "STRING")).put("params_list", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("name").put("description").put("method").put("url_template"))))
@@ -3931,7 +3931,7 @@ class MainActivity : AppCompatActivity() {
         return JSONObject(responseText)
     }
 
-    private fun sendMessage(text: String, mediaUri: Uri?, mimeType: String?) {
+    fun sendMessage(text: String, mediaUri: Uri?, mimeType: String?) {
         if (text.isEmpty() && mediaUri == null) return
         
         val isRetryOrContinue = hasCancelledDraft && (text.trim().equals(lastCancelledPrompt.trim(), ignoreCase = true) || text.contains("продолж", ignoreCase = true) || text.contains("додел", ignoreCase = true))
@@ -4266,7 +4266,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun saveHistory() {
+    fun saveHistory() {
         try {
             getSharedPreferences("prefs", MODE_PRIVATE).edit()
                 .putString("chat_history_$currentProject", history.toString())
@@ -4275,7 +4275,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    private fun cleanupHistoryOnError() {
+    fun cleanupHistoryOnError() {
         while (history.length() > 0) {
             val last = history.optJSONObject(history.length() - 1) ?: break
             val role = last.optString("role")
@@ -4290,7 +4290,7 @@ class MainActivity : AppCompatActivity() {
         saveHistory()
     }
 
-    private fun callGeminiDirect(apiKey: String, customHistory: JSONArray, customSystemInstruction: String? = null, overrideModel: String? = null): JSONObject {
+    fun callGeminiDirect(apiKey: String, customHistory: JSONArray, customSystemInstruction: String? = null, overrideModel: String? = null): JSONObject {
         val decls = JSONArray()
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
             .put(JSONObject().put("name", "write_file").put("description", "Записать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
@@ -4332,7 +4332,7 @@ class MainActivity : AppCompatActivity() {
         return JSONObject(responseText)
     }
 
-    private fun generateImage(prompt: String, filename: String, apiKey: String): String {
+    fun generateImage(prompt: String, filename: String, apiKey: String): String {
         val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
         val host = "generativelanguage" + ".googleapis.com"
         val url = URL("https://$host/v1beta/models/imagen-3.0-generate-002:predict")
@@ -4360,7 +4360,7 @@ class MainActivity : AppCompatActivity() {
         return "Картинка создана: $filename"
     }
 
-    private fun runFfmpeg(cmd: String, inputFile: String, outputFile: String): String {
+    fun runFfmpeg(cmd: String, inputFile: String, outputFile: String): String {
         val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
         val srcFile = dir.findFile(inputFile) ?: return "Входной файл не найден"
         val cacheIn = File(cacheDir, inputFile)
@@ -4382,7 +4382,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun installLatestApk(): String {
+    fun installLatestApk(): String {
         val downloadsDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
         val apk = downloadsDir.listFiles()?.filter { it.name.endsWith(".apk") && !it.name.contains("self_update") && !it.name.contains("update.apk") }?.maxByOrNull { it.lastModified() }
             ?: cacheDir.listFiles()?.filter { it.name.endsWith(".apk") && !it.name.contains("self_update") && !it.name.contains("update.apk") }?.maxByOrNull { it.lastModified() }
@@ -4395,7 +4395,7 @@ class MainActivity : AppCompatActivity() {
         return "Скачанный APK-файл внешнего приложения не найден в папке Загрузки."
     }
 
-    private fun buildExternalApk(repoName: String, filesJsonStr: String): String {
+    fun buildExternalApk(repoName: String, filesJsonStr: String): String {
         val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         
@@ -4640,7 +4640,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun getUserLogin(ghToken: String): String {
+    fun MainActivity.getUserLogin(ghToken: String): String {
         try {
             val h = "api.github" + ".com"
             val conn = (URL("https://$h/user").openConnection() as HttpURLConnection).apply {
@@ -4654,7 +4654,7 @@ class MainActivity : AppCompatActivity() {
         return "amalexty"
     }
 
-    private fun listGithubRepos(): String {
+    fun MainActivity.listGithubRepos(): String {
         val ghToken = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Ошибка: нет GitHub токена"
         val h = "api.github" + ".com"
         return try {
@@ -4677,7 +4677,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setRepoVisibility(repoName: String, isPrivate: Boolean): String {
+    fun MainActivity.setRepoVisibility(repoName: String, isPrivate: Boolean): String {
         val ghToken = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Ошибка: нет GitHub токена"
         val h = "api.github" + ".com"
         val cleanName = repoName.substringAfterLast("/")
@@ -4704,7 +4704,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun executeHttpRequest(ctx: android.content.Context, method: String, urlStr: String, body: String): String {
+    fun MainActivity.executeHttpRequest(ctx: android.content.Context, method: String, urlStr: String, body: String): String {
         val ghToken = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: ""
         return try {
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
@@ -4727,7 +4727,7 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) { "Ошибка http_request: ${e.message}" }
     }
 
-    private fun installCustomSkill(ctx: android.content.Context, name: String, desc: String, method: String, urlTpl: String, bodyTpl: String, paramsList: String): String {
+    fun MainActivity.installCustomSkill(ctx: android.content.Context, name: String, desc: String, method: String, urlTpl: String, bodyTpl: String, paramsList: String): String {
         val cleanName = name.trim().replace(Regex("[^a-zA-Z0-9_]"), "_")
         if (cleanName.isEmpty()) return "Ошибка: некорректное имя навыка."
         val prefs = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
@@ -4744,7 +4744,7 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) { "Ошибка установки навыка: ${e.message}" }
     }
 
-    private fun executeCustomSkill(ctx: android.content.Context, fnName: String, args: JSONObject): String {
+    fun MainActivity.executeCustomSkill(ctx: android.content.Context, fnName: String, args: JSONObject): String {
         val prefs = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         return try {
             val arr = JSONArray(prefs.getString("custom_skills_json", "[]"))
@@ -4767,7 +4767,7 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) { "Ошибка навыка $fnName: ${e.message}" }
     }
 
-    private fun deleteRepo(repoName: String): String {
+    fun MainActivity.deleteRepo(repoName: String): String {
         val ghToken = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
