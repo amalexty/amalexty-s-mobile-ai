@@ -4266,7 +4266,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun saveHistory() {
+    fun MainActivity.saveHistory() {
         try {
             getSharedPreferences("prefs", MODE_PRIVATE).edit()
                 .putString("chat_history_$currentProject", history.toString())
@@ -4275,7 +4275,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    fun cleanupHistoryOnError() {
+    fun MainActivity.cleanupHistoryOnError() {
         while (history.length() > 0) {
             val last = history.optJSONObject(history.length() - 1) ?: break
             val role = last.optString("role")
@@ -4290,7 +4290,7 @@ class MainActivity : AppCompatActivity() {
         saveHistory()
     }
 
-    fun callGeminiDirect(apiKey: String, customHistory: JSONArray, customSystemInstruction: String? = null, overrideModel: String? = null): JSONObject {
+    fun MainActivity.callGeminiDirect(apiKey: String, customHistory: JSONArray, customSystemInstruction: String? = null, overrideModel: String? = null): JSONObject {
         val decls = JSONArray()
             .put(JSONObject().put("name", "read_file").put("description", "Прочитать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename"))))
             .put(JSONObject().put("name", "write_file").put("description", "Записать локальный файл").put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put("filename", JSONObject().put("type", "STRING")).put("content", JSONObject().put("type", "STRING"))).put("required", JSONArray().put("filename").put("content"))))
@@ -4332,7 +4332,7 @@ class MainActivity : AppCompatActivity() {
         return JSONObject(responseText)
     }
 
-    fun generateImage(prompt: String, filename: String, apiKey: String): String {
+    fun MainActivity.generateImage(prompt: String, filename: String, apiKey: String): String {
         val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
         val host = "generativelanguage" + ".googleapis.com"
         val url = URL("https://$host/v1beta/models/imagen-3.0-generate-002:predict")
@@ -4360,7 +4360,7 @@ class MainActivity : AppCompatActivity() {
         return "Картинка создана: $filename"
     }
 
-    fun runFfmpeg(cmd: String, inputFile: String, outputFile: String): String {
+    fun MainActivity.runFfmpeg(cmd: String, inputFile: String, outputFile: String): String {
         val dir = folderUri?.let { DocumentFile.fromTreeUri(this, it) } ?: return "Папка не выбрана"
         val srcFile = dir.findFile(inputFile) ?: return "Входной файл не найден"
         val cacheIn = File(cacheDir, inputFile)
@@ -4382,7 +4382,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun installLatestApk(): String {
+    fun MainActivity.installLatestApk(): String {
         val downloadsDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
         val apk = downloadsDir.listFiles()?.filter { it.name.endsWith(".apk") && !it.name.contains("self_update") && !it.name.contains("update.apk") }?.maxByOrNull { it.lastModified() }
             ?: cacheDir.listFiles()?.filter { it.name.endsWith(".apk") && !it.name.contains("self_update") && !it.name.contains("update.apk") }?.maxByOrNull { it.lastModified() }
