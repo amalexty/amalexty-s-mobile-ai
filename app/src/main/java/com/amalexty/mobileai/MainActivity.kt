@@ -3776,6 +3776,7 @@ class MainActivity : AppCompatActivity() {
 
         val keyDiagnostics = mutableListOf<String>()
         var lastErr: Exception? = null
+        for (model in fallbackModels) {
             for (keyIndex in keys.indices) {
                 val key = keys[(keyPoolIndex + keyIndex) % keys.size]
                 var retries = 0
@@ -4262,7 +4263,7 @@ class MainActivity : AppCompatActivity() {
                 setSendButtonState(false)
             }
         }
-
+    }
 
     fun saveHistory() {
         try {
@@ -4595,12 +4596,12 @@ class MainActivity : AppCompatActivity() {
                                                 val repairPrompt = "В репозитории $repoName сборка APK упала с ошибкой:\n$errLog\n\nПрочитай нужные файлы через read_repo_file(repo_name='$repoName', ...), исправь ошибку и вызови update_repo_file с исправленным кодом, после чего запусти новую сборку (или просто обнови код)."
                                                 // Вызываем прямой эндпоинт LLM для исправления
                                                 val subHistory = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", repairPrompt))))
-                                                val res = callGeminiDirect(apiKey, subHistory, mainActivityRef!!.getFullConstitutionWithMemory())
+                                                val res = callGeminiDirect(apiKey, subHistory, getFullConstitutionWithMemory())
                                                 val usedModel = res.optString("modelVersion", "").ifEmpty { getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gemini_model", "auto") ?: "auto" }
                     val cleanUsedModel = usedModel.replace("models/", "").replace("gemini-", "").replace("-flash", "f").replace("-preview", "p")
-                    mainActivityRef?.runOnUiThread {
-                        if (mainActivityRef != null) {
-                            mainActivityRef?.modelMeter?.setText("🤖 $cleanUsedModel")
+                    runOnUiThread {
+                        if (::modelMeter.isInitialized) {
+                            modelMeter.setText("🤖 $cleanUsedModel")
                         }
                     }
                     val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
@@ -4612,16 +4613,16 @@ class MainActivity : AppCompatActivity() {
                                                         val fn = fc.getString("name")
                                                         val args = fc.optJSONObject("args") ?: JSONObject()
                                                         if (fn == "update_repo_file") {
-                                                            mainActivityRef?.updateRepoFile(repoName, args.getString("file_path"), args.getString("content"), args.getString("commit_msg"))
+                                                            updateRepoFile(repoName, args.getString("file_path"), args.getString("content"), args.getString("commit_msg"))
                                                         }
                                                     }
                                                 }
                                             }
                                         } catch (_: Exception) {}
                                     } else {
-                                        mainActivityRef?.runOnUiThread {
-                                            mainActivityRef?.buildStatusMeter?.setText("❌ Ошибка сборки $repoName")
-                                            mainActivityRef?.buildStatusMeter?.setTextColor(0xFFFF453A.toInt())
+                                        runOnUiThread {
+                                            buildStatusMeter.setText("❌ Ошибка сборки $repoName")
+                                            buildStatusMeter.setTextColor(0xFFFF453A.toInt())
                                         }
                                         return "Сборка приложения $repoName упала после 3 попыток авторемонта:\n$errLog"
                                     }
@@ -4766,7 +4767,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun deleteRepo(repoName: String): String {
-        val ghToken = ctx.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
         try {
@@ -4784,13 +4785,6 @@ class MainActivity : AppCompatActivity() {
             }
         } catch (e: Exception) {
             return "Ошибка deleteRepo: ${e.message}"
-        }
-    }
-
-
-
 }
-
-
-
+}
 }
