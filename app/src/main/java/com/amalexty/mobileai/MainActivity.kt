@@ -3663,8 +3663,8 @@ class MainActivity : AppCompatActivity() {
                                     "open_app" -> openApp(args.getString("app_name"))
                                     "dial_phone" -> dialPhone(args.getString("phone_number"))
                                     "set_alarm" -> setSystemAlarm(args.getInt("hour"), args.getInt("minutes"), args.optString("message", "Будильник"))
-                                    "http_request" -> executeHttpRequest(this, args.getString("method"), args.getString("url"), args.optString("body", ""))
-                                    "install_skill" -> installCustomSkill(this, args.getString("name"), args.getString("description"), args.getString("method"), args.getString("url_template"), args.optString("body_template", ""), args.optString("params_list", ""))
+                                    "http_request" -> executeHttpRequest(this@MainActivity, args.getString("method"), args.getString("url"), args.optString("body", ""))
+                                    "install_skill" -> installCustomSkill(this@MainActivity, args.getString("name"), args.getString("description"), args.getString("method"), args.getString("url_template"), args.optString("body_template", ""), args.optString("params_list", ""))
                                     "save_memory" -> saveMemory(args.getString("fact"))
                                                 "forget_memory" -> forgetMemory(args.getString("keyword"))
                                                 "download_image_from_web" -> downloadImageFromWeb(args.getString("query_or_url"), args.getString("filename"))
@@ -4175,7 +4175,7 @@ class MainActivity : AppCompatActivity() {
                                         }
                                     }
                                     "send_notification" -> sendNotification(args.getString("title"), args.getString("message"))
-                                    else -> executeCustomSkill(this, fn, args)
+                                    else -> executeCustomSkill(this@MainActivity, fn, args)
                                 }
                             }
                             statusLabel.setText("📁 $currentProject | ⚙️ Действие: $fn")
