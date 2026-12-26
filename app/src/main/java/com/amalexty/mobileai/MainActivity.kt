@@ -191,7 +191,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var statusLabel: TextView
     private lateinit var attachmentLabel: TextView
-    private lateinit var buildStatusMeter: TextView
+    lateinit var buildStatusMeter: TextView
     private lateinit var modelMeter: TextView
     private lateinit var btnSend: Button
     
