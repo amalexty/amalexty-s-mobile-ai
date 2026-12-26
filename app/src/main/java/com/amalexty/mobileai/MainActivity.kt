@@ -2188,7 +2188,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun getFullConstitutionWithMemory(): String {
+    fun getFullConstitutionWithMemory(): String {
         val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
         val assistantName = prefs.getString("ai_assistant_name", "Джарвис") ?: "Джарвис"
         val personaPreset = prefs.getString("ai_persona_preset", "Строгий инженер (коротко и по делу)") ?: ""
@@ -4597,8 +4597,8 @@ class MainActivity : AppCompatActivity() {
                                                 val repairPrompt = "В репозитории $repoName сборка APK упала с ошибкой:\n$errLog\n\nПрочитай нужные файлы через read_repo_file(repo_name='$repoName', ...), исправь ошибку и вызови update_repo_file с исправленным кодом, после чего запусти новую сборку (или просто обнови код)."
                                                 // Вызываем прямой эндпоинт LLM для исправления
                                                 val subHistory = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", repairPrompt))))
-                                                val res = callGeminiDirect(apiKey, subHistory, getFullConstitutionWithMemory())
-                                                val usedModel = res.optString("modelVersion", "").ifEmpty { getSharedPreferences("prefs", MODE_PRIVATE).getString("gemini_model", "auto") ?: "auto" }
+                                                val res = callGeminiDirect(apiKey, subHistory, mainActivityRef!!.getFullConstitutionWithMemory())
+                                                val usedModel = res.optString("modelVersion", "").ifEmpty { appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gemini_model", "auto") ?: "auto" }
                     val cleanUsedModel = usedModel.replace("models/", "").replace("gemini-", "").replace("-flash", "f").replace("-preview", "p")
                     mainActivityRef?.runOnUiThread {
                         if (mainActivityRef != null) {
