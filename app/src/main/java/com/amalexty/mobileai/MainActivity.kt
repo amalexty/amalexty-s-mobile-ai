@@ -192,7 +192,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusLabel: TextView
     private lateinit var attachmentLabel: TextView
     lateinit var buildStatusMeter: TextView
-    private lateinit var modelMeter: TextView
+    lateinit var modelMeter: TextView
     private lateinit var btnSend: Button
     
     private var attachedFileUri: Uri? = null
@@ -2279,7 +2279,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateRepoFile(repoName: String, filePath: String, content: String, commitMsg: String): String {
+    fun updateRepoFile(repoName: String, filePath: String, content: String, commitMsg: String): String {
         val lowMsg = (commitMsg + " " + filePath).lowercase()
         if (lowMsg.contains("public") || lowMsg.contains("private") || lowMsg.contains("публич") || lowMsg.contains("приват") || lowMsg.contains("visibility")) {
             return "ОШИБКА ИНСТРУМЕНТА: Изменение файла не меняет видимость репозитория! Немедленно вызови инструмент set_repo_visibility(repo_name='$repoName', is_private=false/true)."
@@ -4601,8 +4601,8 @@ class MainActivity : AppCompatActivity() {
                                                 val usedModel = res.optString("modelVersion", "").ifEmpty { getSharedPreferences("prefs", MODE_PRIVATE).getString("gemini_model", "auto") ?: "auto" }
                     val cleanUsedModel = usedModel.replace("models/", "").replace("gemini-", "").replace("-flash", "f").replace("-preview", "p")
                     mainActivityRef?.runOnUiThread {
-                        if (::modelMeter.isInitialized) {
-                            modelMeter.setText("🤖 $cleanUsedModel")
+                        if (mainActivityRef != null) {
+                            mainActivityRef?.modelMeter?.setText("🤖 $cleanUsedModel")
                         }
                     }
                     val candidate = res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
@@ -4614,7 +4614,7 @@ class MainActivity : AppCompatActivity() {
                                                         val fn = fc.getString("name")
                                                         val args = fc.optJSONObject("args") ?: JSONObject()
                                                         if (fn == "update_repo_file") {
-                                                            updateRepoFile(repoName, args.getString("file_path"), args.getString("content"), args.getString("commit_msg"))
+                                                            mainActivityRef?.updateRepoFile(repoName, args.getString("file_path"), args.getString("content"), args.getString("commit_msg"))
                                                         }
                                                     }
                                                 }
