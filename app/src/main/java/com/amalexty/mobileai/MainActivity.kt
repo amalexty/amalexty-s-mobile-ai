@@ -4728,7 +4728,7 @@ class MainActivity : AppCompatActivity() {
     fun installCustomSkill(ctx: android.content.Context, name: String, desc: String, method: String, urlTpl: String, bodyTpl: String, paramsList: String): String {
         val cleanName = name.trim().replace(Regex("[^a-zA-Z0-9_]"), "_")
         if (cleanName.isEmpty()) return "Ошибка: некорректное имя навыка."
-        val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
+        val prefs = ctx.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         return try {
             val arr = JSONArray(prefs.getString("custom_skills_json", "[]"))
             val newArr = JSONArray()
@@ -4743,7 +4743,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun executeCustomSkill(ctx: android.content.Context, fnName: String, args: JSONObject): String {
-        val prefs = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
+        val prefs = ctx.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         return try {
             val arr = JSONArray(prefs.getString("custom_skills_json", "[]"))
             for (i in 0 until arr.length()) {
@@ -4766,7 +4766,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun deleteRepo(repoName: String): String {
-        val ghToken = getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val ghToken = ctx.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
         try {
