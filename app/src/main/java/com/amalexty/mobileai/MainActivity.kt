@@ -923,6 +923,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        appContextRef = applicationContext
         
         // 1. Перехватчик сбоев
         val oldHandler = Thread.getDefaultUncaughtExceptionHandler()
@@ -4653,7 +4654,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun listGithubRepos(): String {
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Ошибка: нет GitHub токена"
+        val ghToken = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Ошибка: нет GitHub токена"
         val h = "api.github" + ".com"
         return try {
             val conn = (URL("https://$h/user/repos?per_page=50&sort=updated").openConnection() as HttpURLConnection).apply {
@@ -4676,7 +4677,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setRepoVisibility(repoName: String, isPrivate: Boolean): String {
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Ошибка: нет GitHub токена"
+        val ghToken = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Ошибка: нет GitHub токена"
         val h = "api.github" + ".com"
         val cleanName = repoName.substringAfterLast("/")
         val targetRepo = "amalexty/$cleanName"
@@ -4703,7 +4704,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun executeHttpRequest(ctx: android.content.Context, method: String, urlStr: String, body: String): String {
-        val ghToken = ctx.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: ""
+        val ghToken = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: ""
         return try {
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 requestMethod = method.uppercase()
@@ -4728,7 +4729,7 @@ class MainActivity : AppCompatActivity() {
     private fun installCustomSkill(ctx: android.content.Context, name: String, desc: String, method: String, urlTpl: String, bodyTpl: String, paramsList: String): String {
         val cleanName = name.trim().replace(Regex("[^a-zA-Z0-9_]"), "_")
         if (cleanName.isEmpty()) return "Ошибка: некорректное имя навыка."
-        val prefs = ctx.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
+        val prefs = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         return try {
             val arr = JSONArray(prefs.getString("custom_skills_json", "[]"))
             val newArr = JSONArray()
@@ -4743,7 +4744,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun executeCustomSkill(ctx: android.content.Context, fnName: String, args: JSONObject): String {
-        val prefs = ctx.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
+        val prefs = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
         return try {
             val arr = JSONArray(prefs.getString("custom_skills_json", "[]"))
             for (i in 0 until arr.length()) {
@@ -4766,7 +4767,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun deleteRepo(repoName: String): String {
-        val ghToken = getSharedPreferences("prefs", MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
+        val ghToken = appContextRef!!.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).getString("gh_token", "") ?: return "Нет GitHub токена"
         val h = "api.github" + ".com"
         val targetRepo = if (repoName.contains("/")) repoName else "amalexty/$repoName"
         try {
@@ -4787,3 +4788,4 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
+private var appContextRef: android.content.Context? = null
